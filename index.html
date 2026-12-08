@@ -161,6 +161,20 @@
 
           <div class="h-5 w-px bg-spire-border mx-0.5 hidden sm:block"></div>
 
+          <button id="btn-gh-sync" type="button" title="将当前进度同步到 GitHub 并自动更新 README"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span id="gh-sync-icon">☁️</span>
+            <span id="gh-sync-text">同步到 GitHub</span>
+          </button>
+
+          <button id="btn-gh-settings" type="button" title="配置 GitHub 仓库与 Token"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-spire-border transition active:scale-95">
+            <span id="gh-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span>GitHub 设置</span>
+          </button>
+
+          <div class="h-5 w-px bg-spire-border mx-0.5 hidden sm:block"></div>
+
           <button id="btn-export" type="button" title="导出 JSON 存档"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 border border-spire-border transition active:scale-95">
             <span>📤</span>
@@ -353,6 +367,52 @@
     </div>
   </div>
 
+  <!-- ================= 弹窗 5：GitHub 同步设置 ================= -->
+  <div id="modal-github" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
+        <div class="flex items-center gap-2">
+          <span>☁️</span>
+          <h2 class="text-base font-bold text-slate-100">GitHub 同步设置</h2>
+        </div>
+        <button type="button" data-close-modal="modal-github" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+      </div>
+      <form id="form-github" class="p-5 space-y-4">
+        <div>
+          <label for="gh-repo-input" class="block text-xs font-medium text-slate-300 mb-1.5">仓库地址（Owner/Repo）</label>
+          <input id="gh-repo-input" type="text" required placeholder="wwlloo/sts2-coop"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:border-emerald-400/70" />
+        </div>
+
+        <div>
+          <label for="gh-branch-input" class="block text-xs font-medium text-slate-300 mb-1.5">分支名</label>
+          <input id="gh-branch-input" type="text" required placeholder="main"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:border-emerald-400/70" />
+        </div>
+
+        <div>
+          <label for="gh-token-input" class="block text-xs font-medium text-slate-300 mb-1.5">GitHub Personal Access Token</label>
+          <input id="gh-token-input" type="password" autocomplete="off" placeholder="github_pat_..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:border-emerald-400/70" />
+          <p class="mt-1.5 text-[11px] text-amber-300/85 leading-relaxed">
+            🔒 安全提示：Token 仅保存在你当前浏览器的 localStorage 中，绝不会上传到代码或仓库里。
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="btn-gh-pull-now" type="button"
+            class="text-xs text-sky-400 hover:text-sky-300 px-2 py-1 rounded-lg transition">拉取云端最新进度</button>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal="modal-github"
+              class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition">保存设置</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 轻量 Toast 提示容器 -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
 
@@ -365,6 +425,7 @@
       'use strict';
 
       const STORAGE_KEY = 'sts2_coop_matrix_v1';
+      const GH_CONFIG_KEY = 'sts2_coop_gh_config_v1';
 
       // 默认预置 5 位英雄
       const DEFAULT_HEROES = [
@@ -396,6 +457,14 @@
         notes: {},           // { "rowId__colId": "备注文本" }
       };
 
+      // GitHub 同步配置（仅存于本地浏览器）
+      let ghConfig = {
+        repo: 'wwlloo/sts2-coop',
+        branch: 'main',
+        token: '',
+      };
+
+      let isSyncing = false;
       let wasConquered = false;
       let confirmCallback = null;
 
@@ -447,6 +516,250 @@
 
       function comboKey(rowId, colId) {
         return `${rowId}__${colId}`;
+      }
+
+      /* ==================== GitHub 配置与云端同步 ==================== */
+      function loadGhConfig() {
+        try {
+          const raw = localStorage.getItem(GH_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            ghConfig = {
+              repo: (parsed.repo || 'wwlloo/sts2-coop').trim(),
+              branch: (parsed.branch || 'main').trim(),
+              token: (parsed.token || '').trim(),
+            };
+          }
+        } catch (err) {
+          console.error('读取 GitHub 配置失败:', err);
+        }
+        updateGhStatusUi();
+      }
+
+      function saveGhConfig() {
+        try {
+          localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(ghConfig));
+        } catch (err) {
+          console.error('保存 GitHub 配置失败:', err);
+        }
+        updateGhStatusUi();
+      }
+
+      function updateGhStatusUi(status = null) {
+        const dot = document.getElementById('gh-status-dot');
+        if (!dot) return;
+        dot.className = 'w-2 h-2 rounded-full transition-colors ';
+        if (status === 'syncing') {
+          dot.className += 'bg-amber-400 animate-pulse';
+        } else if (status === 'error') {
+          dot.className += 'bg-rose-500';
+        } else if (ghConfig.token) {
+          dot.className += 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]';
+        } else {
+          dot.className += 'bg-slate-500';
+        }
+      }
+
+      // UTF-8 安全的 Base64 编码
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        bytes.forEach(b => { binary += String.fromCharCode(b); });
+        return btoa(binary);
+      }
+
+      // 打开 GitHub 设置弹窗
+      function openGhModal() {
+        document.getElementById('gh-repo-input').value = ghConfig.repo;
+        document.getElementById('gh-branch-input').value = ghConfig.branch;
+        document.getElementById('gh-token-input').value = ghConfig.token;
+        openModal('modal-github');
+      }
+
+      // 从 GitHub 公开仓库拉取最新的 data.json（无需 Token 即可查看）
+      async function pullFromGitHub(silent = true) {
+        const repo = ghConfig.repo.trim();
+        const branch = ghConfig.branch.trim() || 'main';
+        if (!repo || !repo.includes('/')) return;
+
+        const rawUrl = `https://raw.githubusercontent.com/${repo}/${branch}/data.json?t=${Date.now()}`;
+        try {
+          const res = await fetch(rawUrl, { cache: 'no-store' });
+          if (!res.ok) {
+            if (!silent) showToast('仓库中暂无 data.json，可先点击同步创建', 'info');
+            return;
+          }
+          const parsed = await res.json();
+          const data = parsed.data || parsed;
+          if (data && Array.isArray(data.heroes) && data.heroes.length > 0) {
+            state = {
+              playerCol: typeof data.playerCol === 'string' && data.playerCol.trim() ? data.playerCol : 'OO',
+              playerRow: typeof data.playerRow === 'string' && data.playerRow.trim() ? data.playerRow : 'CY',
+              heroes: data.heroes,
+              cleared: data.cleared && typeof data.cleared === 'object' ? data.cleared : {},
+              notes: data.notes && typeof data.notes === 'object' ? data.notes : {},
+            };
+            saveState();
+            renderMatrix();
+            showToast('☁️ 已自动同步云端最新进度', 'success');
+          }
+        } catch (err) {
+          console.warn('拉取云端 data.json 失败:', err);
+          if (!silent) showToast('拉取云端进度失败，请检查网络或仓库名', 'error');
+        }
+      }
+
+      // 生成实时 README.md 内容
+      function generateReadmeMarkdown() {
+        const heroes = state.heroes;
+        const n = heroes.length;
+        const total = n * n;
+        let done = 0;
+
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (state.cleared[comboKey(heroes[r].id, heroes[c].id)]) done++;
+          }
+        }
+
+        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+        const filledBlocks = Math.round(pct / 10);
+        const bar = '🟩'.repeat(filledBlocks) + '⬜'.repeat(10 - filledBlocks);
+
+        const [owner, repoName] = ghConfig.repo.split('/');
+        const pagesUrl = owner && repoName ? `https://${owner}.github.io/${repoName}/` : '';
+
+        const headerCols = heroes.map(h => `${h.icon} ${h.name}`).join(' | ');
+        const alignCols = heroes.map(() => ':---:').join(' | ');
+
+        const rows = heroes.map(rowHero => {
+          const cells = heroes.map(colHero => {
+            const key = comboKey(rowHero.id, colHero.id);
+            return state.cleared[key] ? '✅' : '⬜';
+          }).join(' | ');
+          return `| **${rowHero.icon} ${rowHero.name}** | ${cells} |`;
+        }).join('\n');
+
+        const nowStr = new Date().toLocaleString('zh-CN', { hour12: false });
+
+        return [
+          `# 🗼 杀戮尖塔 2 · 双人通关进度`,
+          ``,
+          pagesUrl ? `> 🎮 **在线打卡页**：[${pagesUrl}](${pagesUrl})` : '',
+          ``,
+          `## 📊 当前征服进度`,
+          ``,
+          `- **通关组合**：\`${done} / ${total}\`（**${pct}%**）`,
+          `- **进度条**：${bar}`,
+          `- **玩家配置**：横轴 **${state.playerCol}** × 纵轴 **${state.playerRow}**`,
+          ``,
+          `## ⚔️ 通关矩阵（横轴：${state.playerCol} / 纵轴：${state.playerRow}）`,
+          ``,
+          `| ${state.playerRow} \\ ${state.playerCol} | ${headerCols} |`,
+          `| :--- | ${alignCols} |`,
+          rows,
+          ``,
+          `---`,
+          `*最后同步时间：${nowStr}*`,
+          ``
+        ].filter(line => line !== null).join('\n');
+      }
+
+      // 调用 GitHub REST API 新建或更新文件
+      async function upsertGitHubFile(filePath, contentStr, commitMessage) {
+        const repo = ghConfig.repo.trim();
+        const branch = ghConfig.branch.trim() || 'main';
+        const token = ghConfig.token.trim();
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+
+        const headers = {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        };
+
+        // 1. 先尝试获取已有文件的 sha
+        let sha;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers, cache: 'no-store' });
+        if (getRes.ok) {
+          const fileData = await getRes.json();
+          sha = fileData.sha;
+        } else if (getRes.status === 401) {
+          throw new Error('Token 无效或已过期，请检查 GitHub 设置');
+        } else if (getRes.status === 403) {
+          throw new Error('Token 权限不足，请确保勾选了 Contents 的 Read and write 权限');
+        } else if (getRes.status !== 404) {
+          throw new Error(`读取 ${filePath} 失败（HTTP ${getRes.status}）`);
+        }
+
+        // 2. PUT 写入新内容
+        const body = {
+          message: commitMessage,
+          content: utf8ToBase64(contentStr),
+          branch: branch,
+        };
+        if (sha) body.sha = sha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body),
+        });
+
+        if (!putRes.ok) {
+          if (putRes.status === 401) throw new Error('Token 无效或已过期');
+          if (putRes.status === 403) throw new Error('没有写入该仓库的权限，请检查 Token 权限或 Collaborator 状态');
+          if (putRes.status === 409) throw new Error('云端文件有冲突，请刷新拉取最新进度后重试');
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `写入 ${filePath} 失败（HTTP ${putRes.status}）`);
+        }
+      }
+
+      // 一键同步 data.json 和 README.md 到 GitHub
+      async function syncToGitHub() {
+        if (isSyncing) return;
+        if (!ghConfig.token) {
+          showToast('请先填写 GitHub Token 才能同步', 'info');
+          openGhModal();
+          return;
+        }
+        if (!ghConfig.repo || !ghConfig.repo.includes('/')) {
+          showToast('仓库地址格式应为 Owner/Repo', 'error');
+          openGhModal();
+          return;
+        }
+
+        const syncBtn = document.getElementById('btn-gh-sync');
+        const syncText = document.getElementById('gh-sync-text');
+        isSyncing = true;
+        syncBtn.disabled = true;
+        syncText.textContent = '同步中...';
+        updateGhStatusUi('syncing');
+
+        try {
+          const dataPayload = JSON.stringify({
+            app: 'sts2_coop_matrix',
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            data: state,
+          }, null, 2);
+
+          const readmeContent = generateReadmeMarkdown();
+
+          await upsertGitHubFile('data.json', dataPayload, 'chore: 同步杀戮尖塔2双人通关进度');
+          await upsertGitHubFile('README.md', readmeContent, 'docs: 自动更新双人通关进度表');
+
+          updateGhStatusUi('ok');
+          showToast('☁️ 同步成功！data.json 与 README.md 已更新', 'success');
+        } catch (err) {
+          console.error('GitHub 同步失败:', err);
+          updateGhStatusUi('error');
+          showToast(`同步失败：${err.message}`, 'error');
+        } finally {
+          isSyncing = false;
+          syncBtn.disabled = false;
+          syncText.textContent = '同步到 GitHub';
+        }
       }
 
       /* ==================== Toast 提示 ==================== */
@@ -1076,6 +1389,12 @@
           closeModal('modal-manage');
           openHeroModal(null);
         });
+        document.getElementById('btn-gh-sync').addEventListener('click', syncToGitHub);
+        document.getElementById('btn-gh-settings').addEventListener('click', openGhModal);
+        document.getElementById('btn-gh-pull-now').addEventListener('click', () => {
+          closeModal('modal-github');
+          pullFromGitHub(false);
+        });
         document.getElementById('btn-export').addEventListener('click', exportSave);
         document.getElementById('btn-import').addEventListener('click', () => {
           document.getElementById('file-import').click();
@@ -1104,11 +1423,22 @@
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
           btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
         });
-        ['modal-hero', 'modal-manage', 'modal-note', 'modal-confirm'].forEach(id => {
+        ['modal-hero', 'modal-manage', 'modal-note', 'modal-confirm', 'modal-github'].forEach(id => {
           const modal = document.getElementById(id);
           modal.addEventListener('click', (e) => {
             if (e.target === modal) closeModal(id);
           });
+        });
+
+        // GitHub 设置表单提交
+        document.getElementById('form-github').addEventListener('submit', (e) => {
+          e.preventDefault();
+          ghConfig.repo = document.getElementById('gh-repo-input').value.trim() || 'wwlloo/sts2-coop';
+          ghConfig.branch = document.getElementById('gh-branch-input').value.trim() || 'main';
+          ghConfig.token = document.getElementById('gh-token-input').value.trim();
+          saveGhConfig();
+          closeModal('modal-github');
+          showToast('GitHub 设置已保存在本地浏览器', 'success');
         });
 
         // 英雄表单提交
@@ -1176,9 +1506,11 @@
       // 启动应用
       window.addEventListener('DOMContentLoaded', () => {
         loadState();
+        loadGhConfig();
         initHeroFormPickers();
         bindEvents();
         renderMatrix();
+        pullFromGitHub(true);
       });
     })();
   </script>
