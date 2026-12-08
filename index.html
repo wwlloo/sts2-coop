@@ -360,73 +360,79 @@
     </div>
   </div>
 
-  <!-- ================= 弹窗 3：专属双英雄海报 & 独立战报弹窗 ================= -->
-  <div id="modal-report" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
-    <div id="report-dialog" class="relative z-[52] bg-spire-panel border rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
+  <!-- ================= 弹窗 3：专属双英雄海报 & 独立战报弹窗（宽屏大画幅赏析版） ================= -->
+  <div id="modal-report" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/82 backdrop-blur-sm p-2.5 sm:p-5">
+    <div id="report-dialog" class="relative z-[52] bg-spire-panel border rounded-2xl w-[96vw] max-w-[1060px] overflow-hidden flex flex-col max-h-[94vh]">
       <!-- 顶部双英雄主题流光细条 -->
-      <div class="h-1 w-full hero-dual-bar shrink-0"></div>
+      <div class="h-1.5 w-full hero-dual-bar shrink-0"></div>
 
       <!-- 顶部栏 -->
-      <div class="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-spire-border/80 bg-spire-bg/60 shrink-0">
+      <div class="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-spire-border/80 bg-spire-bg/65 shrink-0">
         <div class="flex items-center gap-2 min-w-0 flex-wrap">
-          <span id="report-col-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border"></span>
+          <span id="report-col-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold border"></span>
           <span class="text-slate-500 text-xs font-bold">×</span>
-          <span id="report-row-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border"></span>
-          <span id="report-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
+          <span id="report-row-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold border"></span>
+          <span id="report-status-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"></span>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
           <!-- 四季轻盈切换胶囊 -->
-          <div id="report-season-switcher" class="hidden sm:inline-flex items-center rounded-lg bg-spire-bg/90 border border-spire-border/80 p-0.5 text-[11px]" title="气候季节表现（轻盈点缀，可手动切换）">
-            <button type="button" data-season-pick="spring" class="px-1.5 py-0.5 rounded-md transition" title="春">🌸</button>
-            <button type="button" data-season-pick="summer" class="px-1.5 py-0.5 rounded-md transition" title="夏">☀️</button>
-            <button type="button" data-season-pick="autumn" class="px-1.5 py-0.5 rounded-md transition" title="秋">🍁</button>
-            <button type="button" data-season-pick="winter" class="px-1.5 py-0.5 rounded-md transition" title="冬">❄️</button>
+          <div id="report-season-switcher" class="hidden sm:inline-flex items-center rounded-lg bg-spire-bg/90 border border-spire-border/80 p-0.5 text-xs" title="气候季节表现（轻盈点缀，可手动切换）">
+            <button type="button" data-season-pick="spring" class="px-2 py-0.5 rounded-md transition" title="春">🌸</button>
+            <button type="button" data-season-pick="summer" class="px-2 py-0.5 rounded-md transition" title="夏">☀️</button>
+            <button type="button" data-season-pick="autumn" class="px-2 py-0.5 rounded-md transition" title="秋">🍁</button>
+            <button type="button" data-season-pick="winter" class="px-2 py-0.5 rounded-md transition" title="冬">❄️</button>
           </div>
           <a id="report-gh-link" href="#" target="_blank" rel="noopener noreferrer"
-            class="hidden items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-spire-border transition"
+            class="hidden items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-spire-border transition"
             title="在 GitHub 查看独立战报页">
             <span>📖</span>
             <span class="hidden sm:inline">GitHub 战报</span>
             <span>↗</span>
           </a>
-          <button type="button" data-close-modal="modal-report" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+          <button type="button" data-close-modal="modal-report" class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg text-base">✕</button>
         </div>
       </div>
 
       <!-- 主滚动内容区 -->
       <div id="report-scroll-body" class="overflow-y-auto spire-scroll flex-1">
-        <!-- 海报展示区（始终清晰通透，画风与双英雄完全一致） -->
-        <div class="relative w-full aspect-[16/9] bg-spire-bg overflow-hidden group border-b border-spire-border/70">
+        <!-- 海报展示区（大画幅影院展示，切换组合立即清屏防残留上一张） -->
+        <div class="relative w-full aspect-[16/9] max-h-[66vh] bg-[#07090f] overflow-hidden group border-b border-spire-border/70">
+          <!-- 加载占位光效（新海报下载期间显示，杜绝旧图闪烁） -->
+          <div id="poster-loading-overlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#080b12]">
+            <div class="w-9 h-9 rounded-full border-2 border-amber-400/25 border-t-amber-300 animate-spin"></div>
+            <span class="text-xs text-slate-400 tracking-wide">正在加载专属双英雄海报...</span>
+          </div>
+
           <img id="report-poster-img" src="" alt="组合专属海报"
-            class="w-full h-full object-cover transition duration-500 group-hover:scale-[1.015]" />
+            class="w-full h-full object-cover transition-all duration-300 opacity-0 group-hover:scale-[1.012]" />
           <!-- 无图片时（例如未来新增的第6+位英雄）无缝降级为程序化双英雄矢量海报 -->
-          <canvas id="report-fallback-canvas" width="1024" height="576" class="hidden w-full h-full object-cover"></canvas>
+          <canvas id="report-fallback-canvas" width="1280" height="720" class="hidden w-full h-full object-cover"></canvas>
 
           <!-- 仅底部极轻渐变以保证称号可读，绝不遮盖海报主体 -->
-          <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#090b10]/95 via-[#090b10]/45 to-transparent pointer-events-none"></div>
+          <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#090b10]/95 via-[#090b10]/45 to-transparent pointer-events-none"></div>
 
           <!-- 左上角极轻季节标签 -->
           <div id="report-poster-season-tag"
-            class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/50 backdrop-blur-md border border-white/15 text-slate-200">
+            class="absolute top-3.5 left-4 z-20 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-black/55 backdrop-blur-md border border-white/15 text-slate-200">
           </div>
 
           <!-- 右上角放大查看原图按钮 -->
           <button id="btn-poster-zoom" type="button" title="全屏赏析高清海报"
-            class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 text-slate-200 transition">
+            class="absolute top-3.5 right-4 z-20 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-slate-200 transition">
             <span>🔍</span>
-            <span>赏析大图</span>
+            <span>全屏赏析</span>
           </button>
 
           <!-- 底部组合专属称号与风味短句 -->
-          <div class="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 flex items-end justify-between gap-3">
+          <div class="absolute inset-x-0 bottom-0 z-20 px-5 sm:px-6 pb-4 flex items-end justify-between gap-4">
             <div class="min-w-0">
-              <div class="flex items-baseline gap-2 flex-wrap">
-                <h2 id="report-combo-title" class="text-lg sm:text-xl font-bold text-white drop-shadow"></h2>
-                <span id="report-combo-subtitle" class="text-[11px] uppercase tracking-widest text-slate-300/80 font-mono"></span>
+              <div class="flex items-baseline gap-2.5 flex-wrap">
+                <h2 id="report-combo-title" class="text-xl sm:text-2xl font-bold text-white drop-shadow"></h2>
+                <span id="report-combo-subtitle" class="text-xs uppercase tracking-widest text-slate-300/85 font-mono"></span>
               </div>
-              <p id="report-combo-lore" class="text-xs text-slate-300/90 mt-0.5 truncate"></p>
+              <p id="report-combo-lore" class="text-xs sm:text-sm text-slate-200/90 mt-1 truncate"></p>
             </div>
-            <div id="report-poster-diff-badge" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-bold backdrop-blur-md"></div>
+            <div id="report-poster-diff-badge" class="hidden shrink-0 px-3 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs sm:text-sm font-bold backdrop-blur-md"></div>
           </div>
         </div>
 
@@ -594,9 +600,9 @@
   </div>
 
   <!-- ================= 弹窗 3B：高清海报全屏赏析灯箱 ================= -->
-  <div id="modal-lightbox" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/92 backdrop-blur-md p-4 cursor-zoom-out">
-    <div class="relative max-w-5xl w-full flex flex-col items-center gap-3" onclick="event.stopPropagation()">
-      <img id="lightbox-img" src="" alt="高清海报大图" class="w-full max-h-[82vh] object-contain rounded-2xl border border-white/15 shadow-2xl" />
+  <div id="modal-lightbox" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/94 backdrop-blur-md p-3 sm:p-6 cursor-zoom-out">
+    <div class="relative max-w-6xl w-full flex flex-col items-center gap-3" onclick="event.stopPropagation()">
+      <img id="lightbox-img" src="" alt="高清海报大图" class="w-full max-h-[86vh] object-contain rounded-2xl border border-white/15 shadow-2xl" />
       <div class="flex items-center justify-between w-full px-1 text-xs sm:text-sm text-slate-300">
         <span id="lightbox-caption" class="font-medium"></span>
         <button type="button" data-close-modal="modal-lightbox"
@@ -719,6 +725,7 @@
       const GH_CONFIG_KEY = 'sts2_coop_gh_config_v1';
       const UNSYNCED_KEY = 'sts2_coop_unsynced_v1';
       const MIN_ASCENSION = 10;
+      const POSTER_ASSET_VER = '2'; // 海报素材版本号，升级海报后强制刷新浏览器缓存
 
       // 默认预置 5 位英雄
       const DEFAULT_HEROES = [
@@ -809,6 +816,7 @@
       let confirmCallback = null;
       let currentModalContext = null; // { key, rowHero, colHero, season, mode }
       let seasonAnimId = null;
+      let posterLoadSeq = 0;
 
       // DOM 引用
       const matrixTable = document.getElementById('matrix-table');
@@ -2187,25 +2195,44 @@
           ghLink.classList.remove('inline-flex');
         }
 
-        // 2. 加载专属海报（无静态海报时自动渲染程序化双英雄矢量海报）
+        // 2. 加载专属海报（立即清屏 + 序号防竞态 + 版本号防旧图缓存；无静态海报时自动渲染程序化双英雄矢量海报）
         const posterImg = document.getElementById('report-poster-img');
         const fallbackCanvas = document.getElementById('report-fallback-canvas');
+        const loadingOverlay = document.getElementById('poster-loading-overlay');
+        const loadSeq = ++posterLoadSeq;
+
+        posterImg.onload = null;
+        posterImg.onerror = null;
+        posterImg.classList.add('opacity-0');
+        fallbackCanvas.classList.add('hidden');
+
         const showFallback = () => {
+          if (loadSeq !== posterLoadSeq) return;
+          loadingOverlay.classList.add('hidden');
           posterImg.classList.add('hidden');
           fallbackCanvas.classList.remove('hidden');
           drawFallbackPoster(fallbackCanvas, rowHero, colHero, meta.title);
         };
 
         if (meta.hasStaticPoster && meta.posterPath) {
+          posterImg.classList.remove('hidden');
+          posterImg.removeAttribute('src'); // 立即清除上一张缓存图，绝不残留
+          loadingOverlay.classList.remove('hidden');
+
           posterImg.onerror = showFallback;
           posterImg.onload = () => {
+            if (loadSeq !== posterLoadSeq) return;
+            loadingOverlay.classList.add('hidden');
             fallbackCanvas.classList.add('hidden');
-            posterImg.classList.remove('hidden');
+            posterImg.classList.remove('hidden', 'opacity-0');
           };
-          posterImg.src = meta.posterPath;
           posterImg.alt = `${meta.title} 专属双英雄海报`;
+          posterImg.src = `${meta.posterPath}?v=${POSTER_ASSET_VER}`;
+          if (posterImg.complete && posterImg.naturalWidth > 0) {
+            loadingOverlay.classList.add('hidden');
+            posterImg.classList.remove('opacity-0');
+          }
         } else {
-          posterImg.onerror = null;
           posterImg.removeAttribute('src');
           showFallback();
         }
