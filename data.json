@@ -1,7 +1,7 @@
 {
   "app": "sts2_coop_matrix",
-  "version": 1,
-  "updatedAt": "2026-12-08T05:41:11.300Z",
+  "version": 2,
+  "updatedAt": "2026-12-08T06:25:00.000Z",
   "data": {
     "playerCol": "OO",
     "playerRow": "CY",
@@ -41,6 +41,30 @@
       "regent__necrobinder": true,
       "silent__ironclad": true
     },
-    "notes": {}
+    "notes": {},
+    "reports": {
+      "regent__necrobinder": {
+        "clearedAt": "2026-12-08",
+        "ascension": 10,
+        "extraMode": "",
+        "season": "winter",
+        "summary": "",
+        "colNote": "",
+        "rowNote": "",
+        "videos": [],
+        "updatedAt": "2026-12-08T06:25:00.000Z"
+      },
+      "silent__ironclad": {
+        "clearedAt": "2026-12-08",
+        "ascension": 10,
+        "extraMode": "",
+        "season": "winter",
+        "summary": "",
+        "colNote": "",
+        "rowNote": "",
+        "videos": [],
+        "updatedAt": "2026-12-08T06:25:00.000Z"
+      }
+    }
   }
 }

@@ -105,6 +105,20 @@
       background: radial-gradient(circle at center, rgba(229, 184, 75, 0.22) 0%, rgba(28, 35, 52, 0.95) 75%);
     }
 
+    /* 战报弹窗双英雄融合边框与氛围 */
+    #report-dialog {
+      --hero-col: #ef4444;
+      --hero-row: #10b981;
+      border-color: color-mix(in srgb, var(--hero-col) 40%, var(--hero-row) 40%);
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.78),
+        0 0 38px color-mix(in srgb, var(--hero-col) 18%, transparent),
+        0 0 38px color-mix(in srgb, var(--hero-row) 18%, transparent);
+    }
+    .hero-dual-bar {
+      background: linear-gradient(90deg, var(--hero-col), var(--hero-row));
+    }
+
     /* 庆祝粒子画布 */
     #celebration-canvas {
       pointer-events: none;
@@ -112,11 +126,31 @@
       inset: 0;
       z-index: 60;
     }
+
+    /* 弹窗四周极轻季节粒子画布（克制点缀，不压过海报） */
+    #season-canvas {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 51;
+    }
+
+    /* 去掉 number input 默认箭头 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
   <!-- 全通关庆祝画布 -->
   <canvas id="celebration-canvas" class="hidden"></canvas>
+  <!-- 战报弹窗四季轻盈氛围画布 -->
+  <canvas id="season-canvas" class="hidden"></canvas>
 
   <!-- 主容器 -->
   <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
@@ -126,16 +160,22 @@
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <!-- 标题区 -->
         <div class="space-y-1">
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-2.5 flex-wrap">
             <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-lg shadow-inner">
               🗼
             </span>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">
               杀戮尖塔 2 <span class="text-amber-400/90 font-medium text-base sm:text-lg ml-1">双人通关矩阵</span>
             </h1>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/30">
+              🔥 默认难度 A10+
+            </span>
+            <span id="header-season-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-spire-border">
+              ❄️ 冬
+            </span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400 pl-11">
-            点击格子打卡通关 · 右键或点右上角可写备注 · 点击玩家名可直接修改
+            单击任意格子欣赏专属双英雄海报与战报 · 未通关不误触打卡 · 点击玩家名可直接修改
           </p>
         </div>
 
@@ -161,10 +201,14 @@
 
           <div class="h-5 w-px bg-spire-border mx-0.5 hidden sm:block"></div>
 
-          <button id="btn-gh-sync" type="button" title="将当前进度同步到 GitHub 并自动更新 README"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-gh-sync" type="button" title="将当前进度与独立战报同步到 GitHub"
+            class="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
             <span id="gh-sync-icon">☁️</span>
             <span id="gh-sync-text">同步到 GitHub</span>
+            <span id="unsynced-dot" class="hidden absolute -top-1 -right-1 flex h-3 w-3" title="本地有未同步修改">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-400 border border-spire-panel"></span>
+            </span>
           </button>
 
           <button id="btn-gh-settings" type="button" title="配置 GitHub 仓库与 Token"
@@ -199,9 +243,10 @@
       <!-- 进度条区域 -->
       <div class="mt-5 pt-4 border-t border-spire-border/70">
         <div class="flex items-end justify-between gap-2 mb-2">
-          <div class="flex items-baseline gap-2.5">
+          <div class="flex items-baseline gap-2.5 flex-wrap">
             <span class="text-xs uppercase tracking-wider text-slate-400 font-medium">高塔征服进度</span>
             <span id="progress-count" class="text-lg sm:text-xl font-bold text-slate-100 tabular-nums">0 / 25</span>
+            <span id="unsynced-banner-text" class="hidden text-xs text-amber-300/90 font-medium">· 有未同步的本地改动</span>
           </div>
           <span id="progress-percent" class="text-sm sm:text-base font-semibold text-amber-400 tabular-nums">0%</span>
         </div>
@@ -218,7 +263,7 @@
         <div class="flex items-center gap-3">
           <span class="text-2xl">🏆</span>
           <div>
-            <div class="text-sm sm:text-base font-bold text-amber-200">尖塔已征服！全组合通关达成</div>
+            <div class="text-sm sm:text-base font-bold text-amber-200">尖塔已征服！全组合 A10+ 通关达成</div>
             <div class="text-xs text-amber-300/80">你们已经完成了当前全部双人组合挑战，真正的尖塔传奇！</div>
           </div>
         </div>
@@ -238,9 +283,15 @@
       </div>
     </main>
 
-    <!-- 底部极简提示 -->
+    <!-- 底部图例与极简提示 -->
     <footer class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 px-1">
-      <div>所有数据均自动保存在本地浏览器，建议定期导出 JSON 备份或发给朋友同步。</div>
+      <div class="flex flex-wrap items-center gap-3">
+        <span>图例：</span>
+        <span class="text-amber-300/90">✓ 已通关 (A10+)</span>
+        <span class="text-sky-300/90">📝 有心得</span>
+        <span class="text-fuchsia-300/90">🎬 有视频</span>
+        <span class="text-slate-400">· 单击格子可先欣赏专属海报</span>
+      </div>
       <div id="hero-count-label" class="tabular-nums">当前英雄数：5（5 × 5 组合）</div>
     </footer>
   </div>
@@ -255,19 +306,15 @@
       <form id="form-hero" class="p-5 space-y-4">
         <input type="hidden" id="hero-edit-id" />
 
-        <!-- 英雄名称 -->
         <div>
           <label for="hero-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">英雄名称</label>
           <input id="hero-name-input" type="text" required maxlength="16" placeholder="如：愚者"
             class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70" />
         </div>
 
-        <!-- 主题色选择 -->
         <div>
           <label class="block text-xs font-medium text-slate-300 mb-1.5">主题色</label>
-          <div class="flex flex-wrap items-center gap-2" id="color-swatches">
-            <!-- JS 渲染预设色块 -->
-          </div>
+          <div class="flex flex-wrap items-center gap-2" id="color-swatches"></div>
           <div class="mt-2.5 flex items-center gap-2.5">
             <input id="hero-color-input" type="color" value="#ec4899"
               class="w-9 h-9 rounded-lg bg-transparent border border-spire-border cursor-pointer p-0.5" />
@@ -275,12 +322,9 @@
           </div>
         </div>
 
-        <!-- 图标选择 -->
         <div>
           <label class="block text-xs font-medium text-slate-300 mb-1.5">专属图标</label>
-          <div id="icon-picker" class="grid grid-cols-8 gap-1.5">
-            <!-- JS 渲染预设图标 -->
-          </div>
+          <div id="icon-picker" class="grid grid-cols-8 gap-1.5"></div>
           <div class="mt-2 flex items-center gap-2">
             <span class="text-xs text-slate-400">或自定义 Emoji/符号：</span>
             <input id="hero-icon-custom" type="text" maxlength="4" placeholder="🃏"
@@ -305,9 +349,7 @@
         <h2 class="text-base font-bold text-slate-100">管理英雄列表</h2>
         <button type="button" data-close-modal="modal-manage" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
       </div>
-      <div id="manage-hero-list" class="p-4 space-y-2 overflow-y-auto spire-scroll flex-1">
-        <!-- JS 动态渲染英雄条目 -->
-      </div>
+      <div id="manage-hero-list" class="p-4 space-y-2 overflow-y-auto spire-scroll flex-1"></div>
       <div class="px-5 py-3.5 border-t border-spire-border flex items-center justify-between bg-spire-bg/50">
         <span class="text-xs text-slate-400">删除英雄不会影响其他英雄的通关记录</span>
         <button id="btn-manage-add" type="button"
@@ -318,45 +360,257 @@
     </div>
   </div>
 
-  <!-- ================= 弹窗 3：组合备注 ================= -->
-  <div id="modal-note" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
-        <div>
-          <h2 class="text-base font-bold text-slate-100">组合备注</h2>
-          <p id="note-combo-subtitle" class="text-xs text-amber-300/90 mt-0.5"></p>
+  <!-- ================= 弹窗 3：专属双英雄海报 & 独立战报弹窗 ================= -->
+  <div id="modal-report" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
+    <div id="report-dialog" class="relative z-[52] bg-spire-panel border rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- 顶部双英雄主题流光细条 -->
+      <div class="h-1 w-full hero-dual-bar shrink-0"></div>
+
+      <!-- 顶部栏 -->
+      <div class="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-spire-border/80 bg-spire-bg/60 shrink-0">
+        <div class="flex items-center gap-2 min-w-0 flex-wrap">
+          <span id="report-col-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border"></span>
+          <span class="text-slate-500 text-xs font-bold">×</span>
+          <span id="report-row-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border"></span>
+          <span id="report-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
         </div>
-        <button type="button" data-close-modal="modal-note" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 四季轻盈切换胶囊 -->
+          <div id="report-season-switcher" class="hidden sm:inline-flex items-center rounded-lg bg-spire-bg/90 border border-spire-border/80 p-0.5 text-[11px]" title="气候季节表现（轻盈点缀，可手动切换）">
+            <button type="button" data-season-pick="spring" class="px-1.5 py-0.5 rounded-md transition" title="春">🌸</button>
+            <button type="button" data-season-pick="summer" class="px-1.5 py-0.5 rounded-md transition" title="夏">☀️</button>
+            <button type="button" data-season-pick="autumn" class="px-1.5 py-0.5 rounded-md transition" title="秋">🍁</button>
+            <button type="button" data-season-pick="winter" class="px-1.5 py-0.5 rounded-md transition" title="冬">❄️</button>
+          </div>
+          <a id="report-gh-link" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-spire-border transition"
+            title="在 GitHub 查看独立战报页">
+            <span>📖</span>
+            <span class="hidden sm:inline">GitHub 战报</span>
+            <span>↗</span>
+          </a>
+          <button type="button" data-close-modal="modal-report" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+        </div>
       </div>
-      <form id="form-note" class="p-5 space-y-4">
-        <input type="hidden" id="note-key-input" />
-        <div>
-          <label for="note-textarea" class="block text-xs font-medium text-slate-300 mb-1.5">
-            记录进阶等级、通关日期或卡组心得（留空则清除备注）
-          </label>
-          <textarea id="note-textarea" rows="4" maxlength="300" placeholder="例如：A10 通关，2026/12/07，力量战 + 毒猎爽局！"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70 resize-none"></textarea>
-        </div>
-        <div class="flex items-center justify-between pt-1">
-          <button id="btn-clear-note" type="button"
-            class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg transition">清空备注</button>
-          <div class="flex items-center gap-2">
-            <button type="button" data-close-modal="modal-note"
-              class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
-            <button type="submit"
-              class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 transition">保存备注</button>
+
+      <!-- 主滚动内容区 -->
+      <div id="report-scroll-body" class="overflow-y-auto spire-scroll flex-1">
+        <!-- 海报展示区（始终清晰通透，画风与双英雄完全一致） -->
+        <div class="relative w-full aspect-[16/9] bg-spire-bg overflow-hidden group border-b border-spire-border/70">
+          <img id="report-poster-img" src="" alt="组合专属海报"
+            class="w-full h-full object-cover transition duration-500 group-hover:scale-[1.015]" />
+          <!-- 无图片时（例如未来新增的第6+位英雄）无缝降级为程序化双英雄矢量海报 -->
+          <canvas id="report-fallback-canvas" width="1024" height="576" class="hidden w-full h-full object-cover"></canvas>
+
+          <!-- 仅底部极轻渐变以保证称号可读，绝不遮盖海报主体 -->
+          <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#090b10]/95 via-[#090b10]/45 to-transparent pointer-events-none"></div>
+
+          <!-- 左上角极轻季节标签 -->
+          <div id="report-poster-season-tag"
+            class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/50 backdrop-blur-md border border-white/15 text-slate-200">
+          </div>
+
+          <!-- 右上角放大查看原图按钮 -->
+          <button id="btn-poster-zoom" type="button" title="全屏赏析高清海报"
+            class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 text-slate-200 transition">
+            <span>🔍</span>
+            <span>赏析大图</span>
+          </button>
+
+          <!-- 底部组合专属称号与风味短句 -->
+          <div class="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <h2 id="report-combo-title" class="text-lg sm:text-xl font-bold text-white drop-shadow"></h2>
+                <span id="report-combo-subtitle" class="text-[11px] uppercase tracking-widest text-slate-300/80 font-mono"></span>
+              </div>
+              <p id="report-combo-lore" class="text-xs text-slate-300/90 mt-0.5 truncate"></p>
+            </div>
+            <div id="report-poster-diff-badge" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-bold backdrop-blur-md"></div>
           </div>
         </div>
-      </form>
+
+        <!-- 视图 A：未通关时的「海报赏析 / 战前预览态」（绝不自动打卡！） -->
+        <div id="report-preview-panel" class="hidden p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-spire-bg/75 border border-spire-border/80 p-4">
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-100">尚未通关此组合</div>
+              <p id="report-preview-hint" class="text-xs text-slate-400 leading-relaxed">
+                当前仅预览专属海报，不会改变通关状态。等你们在 A10 及以上难度征服尖塔后，再点击右侧按钮打卡记录战报！
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button id="btn-start-clear" type="button"
+                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 shadow-[0_0_20px_rgba(251,191,36,0.28)] transition active:scale-95">
+                <span>🏆</span>
+                <span>标记通关（A10+）</span>
+              </button>
+              <button id="btn-edit-draft" type="button"
+                class="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-300 bg-slate-800/80 hover:bg-slate-700 border border-spire-border transition">
+                <span>📝</span>
+                <span>写备战草稿</span>
+              </button>
+            </div>
+          </div>
+          <!-- 若该未通关组合已有历史保留草稿（例如之前取消过通关），温和展示提示 -->
+          <div id="report-draft-notice" class="hidden rounded-xl bg-sky-950/35 border border-sky-400/30 px-4 py-2.5 text-xs text-sky-200 flex items-center justify-between gap-2">
+            <span>💡 检测到此组合保留有历史战报草稿（心得/视频未丢失），标记通关或点「写备战草稿」即可查看。</span>
+          </div>
+        </div>
+
+        <!-- 视图 B：完整战报编辑表单 -->
+        <form id="form-report" class="hidden p-4 sm:p-5 space-y-4">
+          <input type="hidden" id="report-key-input" />
+          <input type="hidden" id="report-will-clear-input" value="1" />
+
+          <!-- 基础档案：通关日期 + 难度（A10 起，只升不降）+ 未来高难模式 -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <!-- 进阶难度（最低 A10） -->
+            <div class="sm:col-span-5">
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">
+                挑战难度 <span class="text-rose-400/90 font-normal">（默认 A10，只能高不能低）</span>
+              </label>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-asc-dec" type="button" title="降低进阶（最低 A10）"
+                  class="w-9 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 font-bold border border-spire-border transition">－</button>
+                <div class="relative flex-1">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-amber-400 pointer-events-none">A</span>
+                  <input id="report-asc-input" type="number" min="10" step="1" value="10" required
+                    class="w-full h-10 pl-7 pr-3 rounded-xl bg-spire-bg border border-spire-border text-amber-300 font-bold text-sm text-center focus:outline-none focus:border-amber-400/70 tabular-nums" />
+                </div>
+                <button id="btn-asc-inc" type="button" title="提高进阶等级"
+                  class="w-9 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-spire-border transition">＋</button>
+              </div>
+              <div class="flex items-center gap-1 mt-1.5">
+                <button type="button" data-asc-preset="10" class="px-2 py-0.5 rounded-md text-[11px] bg-spire-bg hover:bg-slate-800 text-slate-300 border border-spire-border/80 transition">A10</button>
+                <button type="button" data-asc-preset="15" class="px-2 py-0.5 rounded-md text-[11px] bg-spire-bg hover:bg-slate-800 text-slate-300 border border-spire-border/80 transition">A15</button>
+                <button type="button" data-asc-preset="20" class="px-2 py-0.5 rounded-md text-[11px] bg-spire-bg hover:bg-slate-800 text-slate-300 border border-spire-border/80 transition">A20</button>
+              </div>
+            </div>
+
+            <!-- 未来更高难度附加模式（选填） -->
+            <div class="sm:col-span-4">
+              <label for="report-extramode-input" class="block text-xs font-medium text-slate-300 mb-1.5">
+                高难附加模式 <span class="text-slate-500 font-normal">（选填，适配未来更新）</span>
+              </label>
+              <input id="report-extramode-input" type="text" maxlength="28" list="extramode-suggestions"
+                placeholder="如：碎心 / 真结局 / 高难词条"
+                class="w-full h-10 px-3 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70" />
+              <datalist id="extramode-suggestions">
+                <option value="碎心真结局"></option>
+                <option value="高难词条挑战"></option>
+                <option value="极速通关"></option>
+                <option value="无伤高难"></option>
+              </datalist>
+            </div>
+
+            <!-- 通关日期 -->
+            <div class="sm:col-span-3">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="report-date-input" class="text-xs font-medium text-slate-300">通关日期</label>
+                <button id="btn-date-today" type="button" class="text-[11px] text-amber-400 hover:text-amber-300 transition">今天</button>
+              </div>
+              <input id="report-date-input" type="date"
+                class="w-full h-10 px-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 text-xs sm:text-sm focus:outline-none focus:border-amber-400/70" />
+            </div>
+          </div>
+
+          <!-- 移动端季节选择器 -->
+          <div class="flex sm:hidden items-center justify-between rounded-xl bg-spire-bg/70 border border-spire-border/80 px-3 py-2">
+            <span class="text-xs text-slate-400">气候季节（轻盈表现）</span>
+            <div id="report-season-switcher-mobile" class="inline-flex items-center gap-1 text-xs">
+              <button type="button" data-season-pick="spring" class="px-2 py-0.5 rounded-md border border-transparent">🌸春</button>
+              <button type="button" data-season-pick="summer" class="px-2 py-0.5 rounded-md border border-transparent">☀️夏</button>
+              <button type="button" data-season-pick="autumn" class="px-2 py-0.5 rounded-md border border-transparent">🍁秋</button>
+              <button type="button" data-season-pick="winter" class="px-2 py-0.5 rounded-md border border-transparent">❄️冬</button>
+            </div>
+          </div>
+
+          <!-- 一句话战报总结 -->
+          <div>
+            <label for="report-summary-input" class="block text-xs font-medium text-slate-300 mb-1.5">
+              一句话战报总结 <span class="text-slate-500 font-normal">（选填，将显示在战报页顶栏与 README 汇总表）</span>
+            </label>
+            <input id="report-summary-input" type="text" maxlength="120"
+              placeholder="例如：力量战配毒猎，三层两回合融化 Boss！"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70" />
+          </div>
+
+          <!-- OO 与 CY 各自通关心得（双栏） -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div>
+              <label id="label-col-note" for="report-col-note" class="flex items-center gap-1.5 text-xs font-semibold mb-1.5"></label>
+              <textarea id="report-col-note" rows="5" maxlength="4000"
+                placeholder="记录构筑思路、关键遗物、卡组核心或配合高光（支持 Markdown）..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm leading-relaxed focus:outline-none focus:border-amber-400/70 spire-scroll"></textarea>
+            </div>
+            <div>
+              <label id="label-row-note" for="report-row-note" class="flex items-center gap-1.5 text-xs font-semibold mb-1.5"></label>
+              <textarea id="report-row-note" rows="5" maxlength="4000"
+                placeholder="记录构筑思路、关键遗物、卡组核心或配合高光（支持 Markdown）..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm leading-relaxed focus:outline-none focus:border-amber-400/70 spire-scroll"></textarea>
+            </div>
+          </div>
+
+          <!-- 通关视频链接列表 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-medium text-slate-300">
+                🎬 通关视频链接 <span class="text-slate-500 font-normal">（支持 B站 / YouTube / GitHub Releases 等）</span>
+              </label>
+              <button id="btn-add-video" type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/30 transition">
+                <span>＋</span>
+                <span>添加视频</span>
+              </button>
+            </div>
+            <div id="report-videos-list" class="space-y-2"></div>
+          </div>
+
+          <!-- 表单底栏 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-spire-border/80">
+            <div class="flex items-center gap-2">
+              <button id="btn-unclear-combo" type="button"
+                class="hidden px-3 py-2 rounded-xl text-xs font-medium text-rose-300 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 transition">
+                取消通关
+              </button>
+              <button id="btn-clear-report-fields" type="button"
+                class="px-2.5 py-2 rounded-xl text-xs text-slate-400 hover:text-rose-300 transition">
+                清空文字与视频
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-close-modal="modal-report"
+                class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
+              <button id="btn-save-report" type="submit"
+                class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 transition">
+                保存战报
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 弹窗 3B：高清海报全屏赏析灯箱 ================= -->
+  <div id="modal-lightbox" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/92 backdrop-blur-md p-4 cursor-zoom-out">
+    <div class="relative max-w-5xl w-full flex flex-col items-center gap-3" onclick="event.stopPropagation()">
+      <img id="lightbox-img" src="" alt="高清海报大图" class="w-full max-h-[82vh] object-contain rounded-2xl border border-white/15 shadow-2xl" />
+      <div class="flex items-center justify-between w-full px-1 text-xs sm:text-sm text-slate-300">
+        <span id="lightbox-caption" class="font-medium"></span>
+        <button type="button" data-close-modal="modal-lightbox"
+          class="px-3 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">关闭 (Esc)</button>
+      </div>
     </div>
   </div>
 
   <!-- ================= 弹窗 4：通用二次确认 ================= -->
-  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+  <div id="modal-confirm" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
       <div class="p-5 space-y-3">
         <h3 id="confirm-title" class="text-base font-bold text-slate-100">确认操作</h3>
-        <p id="confirm-message" class="text-sm text-slate-400 leading-relaxed"></p>
+        <p id="confirm-message" class="text-sm text-slate-400 leading-relaxed whitespace-pre-line"></p>
       </div>
       <div class="px-5 py-3.5 bg-spire-bg/60 border-t border-spire-border flex items-center justify-end gap-2">
         <button id="btn-confirm-cancel" type="button"
@@ -395,7 +649,7 @@
           <input id="gh-token-input" type="password" autocomplete="off" placeholder="github_pat_..."
             class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:border-emerald-400/70" />
           <p class="mt-1.5 text-[11px] text-amber-300/85 leading-relaxed">
-            🔒 安全提示：Token 仅保存在你当前浏览器的 localStorage 中，绝不会上传到代码或仓库里。
+            🔒 安全提示：Token 仅保存在你当前浏览器的 localStorage 中，绝不会上传到代码或仓库里。配置 Token 后拉取云端进度将直连 API（零缓存延迟）。
           </p>
         </div>
 
@@ -413,19 +667,58 @@
     </div>
   </div>
 
+  <!-- ================= 弹窗 6：同步前清理远端旧战报确认 ================= -->
+  <div id="modal-sync-cleanup" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-amber-400/40 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
+        <div class="flex items-center gap-2">
+          <span>🧹</span>
+          <h2 class="text-base font-bold text-amber-200">确认清理云端旧战报文件？</h2>
+        </div>
+        <button id="btn-cleanup-cancel-x" type="button" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          检测到以下云端 <code class="text-amber-300">logs/*.md</code> 战报文件对应的组合已取消通关或已改名。心得草稿仍会安全保留在 <code class="text-emerald-300">data.json</code> 中，是否从仓库清理这些旧文件？
+        </p>
+        <ul id="sync-cleanup-list" class="max-h-40 overflow-y-auto spire-scroll rounded-xl bg-spire-bg border border-spire-border/80 p-3 space-y-1.5 text-xs font-mono text-rose-300/90"></ul>
+      </div>
+      <div class="px-5 py-3.5 bg-spire-bg/60 border-t border-spire-border flex flex-wrap items-center justify-end gap-2">
+        <button id="btn-cleanup-cancel" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm text-slate-400 hover:text-slate-200 bg-slate-800/70 hover:bg-slate-700 transition">
+          取消同步
+        </button>
+        <button id="btn-cleanup-keep" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm text-slate-200 bg-slate-800 hover:bg-slate-700 border border-spire-border transition">
+          保留旧文件并同步
+        </button>
+        <button id="btn-cleanup-confirm" type="button"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 transition">
+          确认清理并同步
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 轻量 Toast 提示容器 -->
-  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex flex-col items-center gap-2 pointer-events-none"></div>
 
   <script>
     /**
-     * 杀戮尖塔2 双人通关打卡矩阵 - 核心逻辑
-     * 数据持久化于 localStorage，所有记录以 `${rowHeroId}__${colHeroId}` 为键，保证增删英雄不影响其他组合。
+     * 杀戮尖塔2 双人通关打卡矩阵 · Wiki 战报 & 25 专属海报升级版
+     * - 难度默认 A10，强制 >= A10，支持未来高难附加模式
+     * - 25 格各自独立海报 (posters/*.webp) + 新英雄矢量海报自动降级 + 双英雄融合画风 + 轻盈四季气候表现
+     * - 单击未通关格子先欣赏海报，不误触打卡
+     * - 中文独立战报页命名：logs/{playerCol}_{colHero}-{playerRow}_{rowHero}.md（自动 URL 编码）
+     * - GitHub 同步采用 Git Blob SHA-1 增量比对 + Git Data API 单次原子提交 + 清理旧战报二次确认
      */
     (function () {
       'use strict';
 
       const STORAGE_KEY = 'sts2_coop_matrix_v1';
       const GH_CONFIG_KEY = 'sts2_coop_gh_config_v1';
+      const UNSYNCED_KEY = 'sts2_coop_unsynced_v1';
+      const MIN_ASCENSION = 10;
 
       // 默认预置 5 位英雄
       const DEFAULT_HEROES = [
@@ -436,7 +729,52 @@
         { id: 'regent', name: '摄政王', color: '#eab308', icon: '👑' },
       ];
 
-      // 预设配色与图标供添加/编辑英雄时快速挑选
+      // 25 组专属称号、英文副标题、风味短句与海报映射（键为 rowHeroId__colHeroId）
+      const COMBO_CATALOG = {
+        // 纵轴 CY = 铁甲战士
+        ironclad__ironclad:    { title: '双剑焚天', subtitle: 'Twin Demonblades',   lore: '双焰焚尽高塔熔桥，以血换力，势不可挡。' },
+        ironclad__silent:      { title: '毒影燃锋', subtitle: 'Venom & Cinder',     lore: '翡翠毒雾先封喉，赤焰巨刃破阵终结。' },
+        ironclad__defect:      { title: '雷火熔炉', subtitle: 'Arc Furnace',        lore: '充能电弧灌注魔焰，雷火交鸣轰碎铁壁。' },
+        ironclad__necrobinder: { title: '冥焰血誓', subtitle: 'Soulfire Bloodpact', lore: '幽冥骨手锁困强敌，恶魔烈焰燃尽残魂。' },
+        ironclad__regent:      { title: '圣辉赤刃', subtitle: 'Sovereign Wrath',    lore: '星辰王权倾泻圣光，赤铁战魂直踏穹顶。' },
+
+        // 纵轴 CY = 静默猎手
+        silent__ironclad:      { title: '烈焰毒牙', subtitle: 'Blazing Fang',       lore: '赤刃正面筑起火墙，翠影潜行一击毙命。' },
+        silent__silent:        { title: '幽影双刃', subtitle: 'Twin Phantoms',      lore: '月下双魅掠过尖塔，千刃无声剧毒蔓延。' },
+        silent__defect:        { title: '寒电潜锋', subtitle: 'Cryo-Venom Protocol',lore: '冰霜护盾稳控全场，毒刃穿梭精准收割。' },
+        silent__necrobinder:   { title: '幽魂淬毒', subtitle: 'Wraith & Nightshade',lore: '紫焰亡灵吞噬生机，淬毒弯刃收尾无痕。' },
+        silent__regent:        { title: '星冕暗刺', subtitle: 'Crown & Dagger',     lore: '金冕耀辉吸引锋芒，暗影利刃掠过王座。' },
+
+        // 纵轴 CY = 故障机器人
+        defect__ironclad:      { title: '赤铁过载', subtitle: 'Overclocked Fury',   lore: '狂暴魔焰突破铁门，过载雷球天降制裁。' },
+        defect__silent:        { title: '翡翠电弧', subtitle: 'Emerald Circuit',    lore: '飞刀如雨牵制深渊，等离子环流轰鸣不止。' },
+        defect__defect:        { title: '双核谐振', subtitle: 'Dual Core Resonance',lore: '双古董核心同频共鸣，元素球阵构筑永恒护壁。' },
+        defect__necrobinder:   { title: '灵枢冥机', subtitle: 'Ghost in the Spire', lore: '幽冥法阵缠绕齿轮，亡魂与电弧合二为一。' },
+        defect__regent:        { title: '星穹魔导', subtitle: 'Astral Automaton',   lore: '星轨仪阵随王冠流转，精密魔导主宰星海。' },
+
+        // 纵轴 CY = 亡灵契约师
+        necrobinder__ironclad: { title: '焦土冥途', subtitle: 'Ash & Ossuary',      lore: '烈焰劈开焦土裂隙，巨型骨爪自冥渊升起。' },
+        necrobinder__silent:   { title: '剧毒挽歌', subtitle: 'Requiem of Venom',   lore: '毒雾漫过苍苔墓廊，灵魂锁链奏响终章挽歌。' },
+        necrobinder__defect:   { title: '虚空电魂', subtitle: 'Void Conduit',       lore: '蓝紫电浆贯穿冥魂，能量与死灵双线爆发。' },
+        necrobinder__necrobinder:{ title: '冥渊双契',subtitle: 'Twin Soulbinders',  lore: '双冥契唤醒双生巨手，暗蚀月下万物臣服。' },
+        necrobinder__regent:   { title: '黄昏君冥', subtitle: 'Sovereign of Dusk',  lore: '圣金星辉与幽冥紫火交错，统治高塔黄昏。' },
+
+        // 纵轴 CY = 摄政王
+        regent__ironclad:      { title: '燃冕霸刃', subtitle: 'Burning Coronation', lore: '赤火沿圣阶狂涌而上，星辉圣剑加冕登顶。' },
+        regent__silent:        { title: '月影星权', subtitle: 'Moonblade & Crown',  lore: '毒雾伏于金栏暗角，星辰结界护佑绝杀。' },
+        regent__defect:        { title: '星轨律令', subtitle: 'Orbital Decree',     lore: '充能星环与星座交织，云巅之上降下律令。' },
+        regent__necrobinder:   { title: '冥冕星渊', subtitle: 'Abyssal Majesty',    lore: '冥火骨爪托举深渊，黄金王冠执掌星辰。' },
+        regent__regent:        { title: '双星永冕', subtitle: 'Twin Sovereigns',    lore: '双王并立云海之巅，璀璨星辉加冕永恒传奇。' },
+      };
+
+      // 四季气候配置（克制、轻盈，不压过英雄海报）
+      const SEASONS = {
+        spring: { key: 'spring', label: '春', fullLabel: '春季', icon: '🌸', color: '#f9a8d4', hint: '春风轻拂' },
+        summer: { key: 'summer', label: '夏', fullLabel: '夏季', icon: '☀️', color: '#bef264', hint: '夏夜微萤' },
+        autumn: { key: 'autumn', label: '秋', fullLabel: '秋季', icon: '🍁', color: '#fdba74', hint: '秋叶轻飘' },
+        winter: { key: 'winter', label: '冬', fullLabel: '冬季', icon: '❄️', color: '#bae6fd', hint: '冬雪微霜' },
+      };
+
       const PRESET_COLORS = [
         '#ef4444', '#f97316', '#eab308', '#10b981',
         '#14b8a6', '#38bdf8', '#6366f1', '#a855f7',
@@ -448,25 +786,29 @@
         '🛡️', '🏹', '🔮', '🌙', '☀️', '🧪', '🐉', '👁️'
       ];
 
-      // 全局应用状态
+      // 全局状态
       let state = {
-        playerCol: 'OO',     // 横轴玩家名
-        playerRow: 'CY',     // 纵轴玩家名
-        heroes: [],          // 英雄数组
-        cleared: {},         // { "rowId__colId": true }
-        notes: {},           // { "rowId__colId": "备注文本" }
+        playerCol: 'OO',
+        playerRow: 'CY',
+        heroes: [],
+        cleared: {},
+        notes: {},
+        reports: {},
       };
 
-      // GitHub 同步配置（仅存于本地浏览器）
+      // GitHub 配置（仅本地）
       let ghConfig = {
         repo: 'wwlloo/sts2-coop',
         branch: 'main',
         token: '',
       };
 
+      let hasUnsynced = false;
       let isSyncing = false;
       let wasConquered = false;
       let confirmCallback = null;
+      let currentModalContext = null; // { key, rowHero, colHero, season, mode }
+      let seasonAnimId = null;
 
       // DOM 引用
       const matrixTable = document.getElementById('matrix-table');
@@ -476,49 +818,254 @@
       const conqueredBanner = document.getElementById('conquered-banner');
       const heroCountLabel = document.getElementById('hero-count-label');
 
-      /* ==================== 数据持久化 ==================== */
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length > 0) {
-              state = {
-                playerCol: typeof parsed.playerCol === 'string' && parsed.playerCol.trim() && parsed.playerCol !== '我' ? parsed.playerCol : 'OO',
-                playerRow: typeof parsed.playerRow === 'string' && parsed.playerRow.trim() && parsed.playerRow !== '朋友' ? parsed.playerRow : 'CY',
-                heroes: parsed.heroes,
-                cleared: parsed.cleared && typeof parsed.cleared === 'object' ? parsed.cleared : {},
-                notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-              };
-              return;
-            }
-          }
-        } catch (err) {
-          console.error('读取本地存档失败，将使用默认配置:', err);
-        }
-        state = {
-          playerCol: 'OO',
-          playerRow: 'CY',
-          heroes: DEFAULT_HEROES.map(h => ({ ...h })),
-          cleared: {},
-          notes: {},
-        };
+      /* ==================== 通用工具与季节/难度/命名函数 ==================== */
+      function todayDateStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
       }
 
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          console.error('保存存档失败:', err);
-          showToast('本地存储空间不足，保存失败', 'error');
+      function inferSeason(dateStr) {
+        let month = new Date().getMonth() + 1;
+        if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+          const m = parseInt(dateStr.slice(5, 7), 10);
+          if (m >= 1 && m <= 12) month = m;
         }
+        if (month >= 3 && month <= 5) return 'spring';
+        if (month >= 6 && month <= 8) return 'summer';
+        if (month >= 9 && month <= 11) return 'autumn';
+        return 'winter';
+      }
+
+      function clampAscension(val) {
+        const n = parseInt(val, 10);
+        if (Number.isNaN(n) || n < MIN_ASCENSION) return MIN_ASCENSION;
+        return n;
+      }
+
+      function formatDifficulty(report) {
+        const asc = clampAscension(report && report.ascension);
+        const extra = (report && typeof report.extraMode === 'string') ? report.extraMode.trim() : '';
+        return extra ? `A${asc} · ${extra}` : `A${asc}`;
+      }
+
+      function formatShortDifficulty(report) {
+        const asc = clampAscension(report && report.ascension);
+        const extra = (report && typeof report.extraMode === 'string') ? report.extraMode.trim() : '';
+        return extra ? `A${asc}+` : `A${asc}`;
       }
 
       function comboKey(rowId, colId) {
         return `${rowId}__${colId}`;
       }
 
-      /* ==================== GitHub 配置与云端同步 ==================== */
+      function sanitizePathSegment(str) {
+        return String(str || '')
+          .trim()
+          .replace(/[\\/:*?"<>|]/g, '')
+          .replace(/\s+/g, '_') || '未命名';
+      }
+
+      // 中文独立战报文件名（带玩家名字，清晰区分 5×5 方向）：logs/OO_铁甲战士-CY_静默猎手.md
+      function getReportFileName(rowHero, colHero) {
+        const pCol = sanitizePathSegment(state.playerCol);
+        const hCol = sanitizePathSegment(colHero.name);
+        const pRow = sanitizePathSegment(state.playerRow);
+        const hRow = sanitizePathSegment(rowHero.name);
+        return `${pCol}_${hCol}-${pRow}_${hRow}.md`;
+      }
+
+      function getReportRepoPath(rowHero, colHero) {
+        return `logs/${getReportFileName(rowHero, colHero)}`;
+      }
+
+      function getReportMarkdownHref(rowHero, colHero) {
+        return `logs/${encodeURIComponent(getReportFileName(rowHero, colHero))}`;
+      }
+
+      function getReportGitHubBlobUrl(rowHero, colHero) {
+        const repo = ghConfig.repo.trim();
+        const branch = ghConfig.branch.trim() || 'main';
+        if (!repo || !repo.includes('/')) return '';
+        return `https://github.com/${repo}/blob/${encodeURIComponent(branch)}/logs/${encodeURIComponent(getReportFileName(rowHero, colHero))}`;
+      }
+
+      function getComboMeta(key, rowHero, colHero) {
+        const preset = COMBO_CATALOG[key];
+        if (preset) {
+          return {
+            ...preset,
+            hasStaticPoster: true,
+            posterPath: `posters/${key}.webp`,
+          };
+        }
+        return {
+          title: `${colHero.name} × ${rowHero.name}`,
+          subtitle: 'Custom Spire Duo',
+          lore: `${state.playerCol} 执掌${colHero.name}，${state.playerRow} 驾驭${rowHero.name}，共闯高塔 A10+！`,
+          hasStaticPoster: false,
+          posterPath: '',
+        };
+      }
+
+      function detectVideoPlatform(url) {
+        const u = String(url || '').toLowerCase();
+        if (u.includes('bilibili.com') || u.includes('b23.tv')) return { icon: '📺', name: 'Bilibili' };
+        if (u.includes('youtube.com') || u.includes('youtu.be')) return { icon: '▶️', name: 'YouTube' };
+        if (u.includes('github.com') && u.includes('release')) return { icon: '📦', name: 'GitHub Releases' };
+        if (u.includes('github.com')) return { icon: '🐙', name: 'GitHub' };
+        return { icon: '🎬', name: '视频链接' };
+      }
+
+      function hasReportNotes(report) {
+        if (!report) return false;
+        return Boolean(
+          (report.summary && report.summary.trim()) ||
+          (report.colNote && report.colNote.trim()) ||
+          (report.rowNote && report.rowNote.trim())
+        );
+      }
+
+      function hasReportVideos(report) {
+        return Boolean(report && Array.isArray(report.videos) && report.videos.some(v => v && v.url && v.url.trim()));
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function escapeMdTable(str) {
+        return String(str == null ? '' : str).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+      }
+
+      /* ==================== 数据归一化与向下兼容 ==================== */
+      function normalizeReport(raw, fallbackNote = '') {
+        const r = raw && typeof raw === 'object' ? raw : {};
+        const clearedAt = typeof r.clearedAt === 'string' ? r.clearedAt.trim() : '';
+        const summary = (typeof r.summary === 'string' ? r.summary.trim() : '') || String(fallbackNote || '').trim();
+        const colNote = typeof r.colNote === 'string' ? r.colNote.trim() : '';
+        const rowNote = typeof r.rowNote === 'string' ? r.rowNote.trim() : '';
+        const extraMode = typeof r.extraMode === 'string' ? r.extraMode.trim() : '';
+        const season = SEASONS[r.season] ? r.season : inferSeason(clearedAt);
+        const videos = Array.isArray(r.videos)
+          ? r.videos
+              .filter(v => v && typeof v.url === 'string' && v.url.trim())
+              .map(v => ({
+                title: typeof v.title === 'string' ? v.title.trim() : '',
+                url: v.url.trim(),
+              }))
+          : [];
+        return {
+          clearedAt,
+          ascension: clampAscension(r.ascension),
+          extraMode,
+          season,
+          summary,
+          colNote,
+          rowNote,
+          videos,
+          updatedAt: typeof r.updatedAt === 'string' && r.updatedAt ? r.updatedAt : '',
+        };
+      }
+
+      function normalizeState(raw) {
+        const heroes = raw && Array.isArray(raw.heroes) && raw.heroes.length > 0
+          ? raw.heroes.map(h => ({
+              id: String(h.id),
+              name: String(h.name || '未知英雄'),
+              color: String(h.color || '#e5b84b'),
+              icon: String(h.icon || '🃏'),
+            }))
+          : DEFAULT_HEROES.map(h => ({ ...h }));
+
+        const playerCol = typeof raw?.playerCol === 'string' && raw.playerCol.trim() && raw.playerCol !== '我' ? raw.playerCol.trim() : 'OO';
+        const playerRow = typeof raw?.playerRow === 'string' && raw.playerRow.trim() && raw.playerRow !== '朋友' ? raw.playerRow.trim() : 'CY';
+        const cleared = raw?.cleared && typeof raw.cleared === 'object' ? { ...raw.cleared } : {};
+        const legacyNotes = raw?.notes && typeof raw.notes === 'object' ? raw.notes : {};
+        const rawReports = raw?.reports && typeof raw.reports === 'object' ? raw.reports : {};
+
+        const reports = {};
+        const allKeys = new Set([...Object.keys(rawReports), ...Object.keys(legacyNotes)]);
+        allKeys.forEach(k => {
+          const legacyText = typeof legacyNotes[k] === 'string' ? legacyNotes[k].trim() : '';
+          if (rawReports[k] || legacyText) {
+            reports[k] = normalizeReport(rawReports[k], legacyText);
+          }
+        });
+
+        return {
+          playerCol,
+          playerRow,
+          heroes,
+          cleared,
+          notes: {}, // 已无损迁移至 reports[k].summary，保持结构整洁
+          reports,
+        };
+      }
+
+      /* ==================== 本地持久化与未同步标记 ==================== */
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length > 0) {
+              state = normalizeState(parsed);
+            } else {
+              state = normalizeState(null);
+            }
+          } else {
+            state = normalizeState(null);
+          }
+        } catch (err) {
+          console.error('读取本地存档失败，将使用默认配置:', err);
+          state = normalizeState(null);
+        }
+        hasUnsynced = localStorage.getItem(UNSYNCED_KEY) === '1';
+        updateUnsyncedUi();
+      }
+
+      function saveState(markAsUnsynced = true) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (markAsUnsynced) {
+            hasUnsynced = true;
+            localStorage.setItem(UNSYNCED_KEY, '1');
+            updateUnsyncedUi();
+          }
+        } catch (err) {
+          console.error('保存存档失败:', err);
+          showToast('本地存储空间不足，保存失败', 'error');
+        }
+      }
+
+      function clearUnsynced() {
+        hasUnsynced = false;
+        localStorage.removeItem(UNSYNCED_KEY);
+        updateUnsyncedUi();
+      }
+
+      function updateUnsyncedUi() {
+        const dot = document.getElementById('unsynced-dot');
+        const bannerText = document.getElementById('unsynced-banner-text');
+        const syncBtn = document.getElementById('btn-gh-sync');
+        if (dot) dot.classList.toggle('hidden', !hasUnsynced);
+        if (bannerText) bannerText.classList.toggle('hidden', !hasUnsynced);
+        if (syncBtn) {
+          syncBtn.title = hasUnsynced
+            ? '本地有未同步的修改，点击同步到 GitHub'
+            : '将当前进度与独立战报同步到 GitHub';
+        }
+      }
+
+      /* ==================== GitHub 配置与拉取（Token 优先直连 API 绕过缓存） ==================== */
       function loadGhConfig() {
         try {
           const raw = localStorage.getItem(GH_CONFIG_KEY);
@@ -560,15 +1107,6 @@
         }
       }
 
-      // UTF-8 安全的 Base64 编码
-      function utf8ToBase64(str) {
-        const bytes = new TextEncoder().encode(str);
-        let binary = '';
-        bytes.forEach(b => { binary += String.fromCharCode(b); });
-        return btoa(binary);
-      }
-
-      // 打开 GitHub 设置弹窗
       function openGhModal() {
         document.getElementById('gh-repo-input').value = ghConfig.repo;
         document.getElementById('gh-branch-input').value = ghConfig.branch;
@@ -576,49 +1114,180 @@
         openModal('modal-github');
       }
 
-      // 从 GitHub 公开仓库拉取最新的 data.json（无需 Token 即可查看）
-      async function pullFromGitHub(silent = true) {
+      function base64ToUtf8(b64) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+
+      async function fetchRemoteDataJson() {
         const repo = ghConfig.repo.trim();
         const branch = ghConfig.branch.trim() || 'main';
+        const token = ghConfig.token.trim();
+
+        // 若已填 Token，优先走 GitHub Contents API 直连读取并解码 UTF-8，绕过 raw.githubusercontent.com CDN 缓存
+        if (token) {
+          try {
+            const apiUrl = `https://api.github.com/repos/${repo}/contents/data.json?ref=${encodeURIComponent(branch)}`;
+            const res = await fetch(apiUrl, {
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/vnd.github+json',
+              },
+              cache: 'no-store',
+            });
+            if (res.ok) {
+              const payload = await res.json();
+              if (payload && payload.content) {
+                const json = JSON.parse(base64ToUtf8(payload.content));
+                return { json, source: 'api' };
+              }
+            }
+          } catch (err) {
+            console.warn('API 直连拉取失败，将降级使用 raw 地址:', err);
+          }
+        }
+
+        // 无 Token 或 API 失败时降级走 raw.githubusercontent.com
+        const rawUrl = `https://raw.githubusercontent.com/${repo}/${branch}/data.json?t=${Date.now()}`;
+        const res = await fetch(rawUrl, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const json = await res.json();
+        return { json, source: 'raw' };
+      }
+
+      async function pullFromGitHub(silent = true) {
+        const repo = ghConfig.repo.trim();
         if (!repo || !repo.includes('/')) return;
 
-        const rawUrl = `https://raw.githubusercontent.com/${repo}/${branch}/data.json?t=${Date.now()}`;
+        // 自动静默拉取时，如果本地存在未同步修改，保护用户修改不被覆盖
+        if (silent && hasUnsynced) {
+          showToast('检测到本地有未同步修改，已保留本地进度（可手动点同步或拉取）', 'info');
+          return;
+        }
+
         try {
-          const res = await fetch(rawUrl, { cache: 'no-store' });
-          if (!res.ok) {
+          const result = await fetchRemoteDataJson();
+          if (!result || !result.json) {
             if (!silent) showToast('仓库中暂无 data.json，可先点击同步创建', 'info');
             return;
           }
-          const parsed = await res.json();
-          const data = parsed.data || parsed;
+          const data = result.json.data || result.json;
           if (data && Array.isArray(data.heroes) && data.heroes.length > 0) {
-            state = {
-              playerCol: typeof data.playerCol === 'string' && data.playerCol.trim() ? data.playerCol : 'OO',
-              playerRow: typeof data.playerRow === 'string' && data.playerRow.trim() ? data.playerRow : 'CY',
-              heroes: data.heroes,
-              cleared: data.cleared && typeof data.cleared === 'object' ? data.cleared : {},
-              notes: data.notes && typeof data.notes === 'object' ? data.notes : {},
-            };
-            saveState();
+            state = normalizeState(data);
+            saveState(false);
+            clearUnsynced();
             renderMatrix();
-            showToast('☁️ 已自动同步云端最新进度', 'success');
+            const srcLabel = result.source === 'api' ? '（API 实时直连）' : '';
+            showToast(`☁️ 已同步云端最新进度${srcLabel}`, 'success');
           }
         } catch (err) {
           console.warn('拉取云端 data.json 失败:', err);
-          if (!silent) showToast('拉取云端进度失败，请检查网络或仓库名', 'error');
+          if (!silent) showToast('拉取云端进度失败，请检查网络、仓库名或 Token', 'error');
         }
       }
 
-      // 生成实时 README.md 内容
+      /* ==================== 独立战报页与 README Markdown 生成 ==================== */
+      function generateReportMarkdown(key, rowHero, colHero) {
+        const report = normalizeReport(state.reports[key]);
+        const meta = getComboMeta(key, rowHero, colHero);
+        const seasonMeta = SEASONS[report.season] || SEASONS[inferSeason(report.clearedAt)];
+        const [owner, repoName] = ghConfig.repo.split('/');
+        const pagesUrl = owner && repoName ? `https://${owner}.github.io/${repoName}/` : '';
+        const diffStr = formatDifficulty(report);
+        const dateDisplay = report.clearedAt || '未记录';
+        const updatedDisplay = report.updatedAt ? report.updatedAt.slice(0, 10) : dateDisplay;
+
+        const lines = [
+          pagesUrl
+            ? `[← 返回通关进度矩阵](../README.md) · [🎮 在线打卡与海报页](${pagesUrl})`
+            : `[← 返回通关进度矩阵](../README.md)`,
+          ``,
+          `# ${colHero.icon} ${colHero.name} × ${rowHero.icon} ${rowHero.name} · 「${meta.title}」`,
+          ``,
+        ];
+
+        if (meta.hasStaticPoster) {
+          lines.push(`![${meta.title} 专属海报](../${meta.posterPath})`);
+          lines.push(``);
+        }
+
+        if (report.summary) {
+          lines.push(`> 💡 **战报速览**：${report.summary}`);
+          lines.push(``);
+        } else {
+          lines.push(`> ✨ *${meta.lore}*`);
+          lines.push(``);
+        }
+
+        lines.push(
+          `## 📋 战报档案`,
+          ``,
+          `| 项目 | 内容 |`,
+          `| :--- | :--- |`,
+          `| **${escapeMdTable(state.playerCol)}（横轴）** | ${colHero.icon} ${escapeMdTable(colHero.name)} |`,
+          `| **${escapeMdTable(state.playerRow)}（纵轴）** | ${rowHero.icon} ${escapeMdTable(rowHero.name)} |`,
+          `| **挑战难度** | 🔥 **${escapeMdTable(diffStr)}** |`,
+          `| **通关日期** | ${escapeMdTable(dateDisplay)} |`,
+          `| **气候季节** | ${seasonMeta.icon} ${seasonMeta.fullLabel} |`,
+          ``,
+          `## 💬 ${state.playerCol} 的通关心得（${colHero.icon} ${colHero.name}）`,
+          ``,
+          report.colNote ? report.colNote : `*暂未填写心得，可在在线打卡页随时补充。*`,
+          ``,
+          `## 💬 ${state.playerRow} 的通关心得（${rowHero.icon} ${rowHero.name}）`,
+          ``,
+          report.rowNote ? report.rowNote : `*暂未填写心得，可在在线打卡页随时补充。*`,
+          ``,
+          `## 🎬 通关视频录像`,
+          ``
+        );
+
+        if (report.videos.length > 0) {
+          report.videos.forEach((v, idx) => {
+            const plat = detectVideoPlatform(v.url);
+            const title = v.title || `${plat.name} 录像 #${idx + 1}`;
+            lines.push(`- ${plat.icon} [${title}](${v.url})（${plat.name}）`);
+          });
+        } else {
+          lines.push(`*暂未添加视频链接。*`);
+        }
+
+        lines.push(
+          ``,
+          `---`,
+          pagesUrl
+            ? `*战报更新：${updatedDisplay} · 由 [sts2-coop](${pagesUrl}) 自动生成*`
+            : `*战报更新：${updatedDisplay} · 由 sts2-coop 自动生成*`,
+          ``
+        );
+
+        return lines.join('\n');
+      }
+
       function generateReadmeMarkdown() {
         const heroes = state.heroes;
         const n = heroes.length;
         const total = n * n;
         let done = 0;
+        const clearedList = [];
 
         for (let r = 0; r < n; r++) {
           for (let c = 0; c < n; c++) {
-            if (state.cleared[comboKey(heroes[r].id, heroes[c].id)]) done++;
+            const rowHero = heroes[r];
+            const colHero = heroes[c];
+            const key = comboKey(rowHero.id, colHero.id);
+            if (state.cleared[key]) {
+              done++;
+              clearedList.push({
+                key,
+                rowHero,
+                colHero,
+                report: normalizeReport(state.reports[key]),
+              });
+            }
           }
         }
 
@@ -629,93 +1298,158 @@
         const [owner, repoName] = ghConfig.repo.split('/');
         const pagesUrl = owner && repoName ? `https://${owner}.github.io/${repoName}/` : '';
 
-        const headerCols = heroes.map(h => `${h.icon} ${h.name}`).join(' | ');
+        const headerCols = heroes.map(h => `${h.icon} ${escapeMdTable(h.name)}`).join(' | ');
         const alignCols = heroes.map(() => ':---:').join(' | ');
 
         const rows = heroes.map(rowHero => {
           const cells = heroes.map(colHero => {
             const key = comboKey(rowHero.id, colHero.id);
-            return state.cleared[key] ? '✅' : '⬜';
+            if (!state.cleared[key]) return '⬜';
+            const report = normalizeReport(state.reports[key]);
+            const href = getReportMarkdownHref(rowHero, colHero);
+            let label = '✅';
+            if (report.ascension > MIN_ASCENSION || report.extraMode) {
+              label += ` A${report.ascension}`;
+            }
+            if (hasReportNotes(report)) label += '📝';
+            if (hasReportVideos(report)) label += '🎬';
+            return `[${label}](${href})`;
           }).join(' | ');
-          return `| **${rowHero.icon} ${rowHero.name}** | ${cells} |`;
+          return `| **${rowHero.icon} ${escapeMdTable(rowHero.name)}** | ${cells} |`;
         }).join('\n');
+
+        // 最近通关战报一览（按通关日期倒序）
+        clearedList.sort((a, b) => (b.report.clearedAt || '').localeCompare(a.report.clearedAt || ''));
 
         const nowStr = new Date().toLocaleString('zh-CN', { hour12: false });
 
-        return [
+        const md = [
           `# 🗼 杀戮尖塔 2 · 双人通关进度`,
           ``,
-          pagesUrl ? `> 🎮 **在线打卡页**：[${pagesUrl}](${pagesUrl})` : '',
+          pagesUrl ? `> 🎮 **在线打卡与海报页**：[${pagesUrl}](${pagesUrl})` : '',
           ``,
           `## 📊 当前征服进度`,
           ``,
           `- **通关组合**：\`${done} / ${total}\`（**${pct}%**）`,
           `- **进度条**：${bar}`,
           `- **玩家配置**：横轴 **${state.playerCol}** × 纵轴 **${state.playerRow}**`,
+          `- **挑战门槛**：🔥 默认 **A10** 及以上难度`,
           ``,
-          `## ⚔️ 通关矩阵（横轴：${state.playerCol} / 纵轴：${state.playerRow}）`,
+          `## ⚔️ 通关矩阵（点击已通关格子直达独立战报页）`,
           ``,
-          `| ${state.playerRow} \\ ${state.playerCol} | ${headerCols} |`,
+          `| ${escapeMdTable(state.playerRow)} \\ ${escapeMdTable(state.playerCol)} | ${headerCols} |`,
           `| :--- | ${alignCols} |`,
           rows,
           ``,
+          `> 图例：\`⬜\` 未通关 · \`✅\` 已通关（A10+） · \`📝\` 有心得 · \`🎬\` 有视频录像`,
+          ``,
+        ];
+
+        if (clearedList.length > 0) {
+          md.push(
+            `## 📜 通关战报一览`,
+            ``,
+            `| 组合（${escapeMdTable(state.playerCol)} × ${escapeMdTable(state.playerRow)}） | 难度 | 日期 / 季节 | 战报速览 | 详情 |`,
+            `| :--- | :---: | :---: | :--- | :---: |`
+          );
+          clearedList.forEach(({ key, rowHero, colHero, report }) => {
+            const meta = getComboMeta(key, rowHero, colHero);
+            const seasonMeta = SEASONS[report.season] || SEASONS[inferSeason(report.clearedAt)];
+            const href = getReportMarkdownHref(rowHero, colHero);
+            const comboText = `${colHero.icon} ${escapeMdTable(colHero.name)} × ${rowHero.icon} ${escapeMdTable(rowHero.name)} · **${escapeMdTable(meta.title)}**`;
+            const diffText = escapeMdTable(formatDifficulty(report));
+            const dateText = `${report.clearedAt || '—'} ${seasonMeta.icon}`;
+            const sumText = report.summary
+              ? escapeMdTable(report.summary)
+              : (hasReportNotes(report) ? '已记录双人心得' : '—');
+            const detailBadge = hasReportVideos(report) ? `[📖 战报 🎬](${href})` : `[📖 查看战报](${href})`;
+            md.push(`| ${comboText} | ${diffText} | ${dateText} | ${sumText} | ${detailBadge} |`);
+          });
+          md.push(``);
+        }
+
+        md.push(
           `---`,
           `*最后同步时间：${nowStr}*`,
           ``
-        ].filter(line => line !== null).join('\n');
+        );
+
+        return md.filter(line => line !== null).join('\n');
       }
 
-      // 调用 GitHub REST API 新建或更新文件
-      async function upsertGitHubFile(filePath, contentStr, commitMessage) {
-        const repo = ghConfig.repo.trim();
-        const branch = ghConfig.branch.trim() || 'main';
-        const token = ghConfig.token.trim();
-        const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+      /* ==================== Git Blob SHA-1 增量比对 + Git Data API 单次原子提交 ==================== */
+      async function computeGitBlobSha(contentStr) {
+        const contentBytes = new TextEncoder().encode(contentStr);
+        const headerBytes = new TextEncoder().encode(`blob ${contentBytes.length}\0`);
+        const combined = new Uint8Array(headerBytes.length + contentBytes.length);
+        combined.set(headerBytes, 0);
+        combined.set(contentBytes, headerBytes.length);
+        const digest = await crypto.subtle.digest('SHA-1', combined);
+        return Array.from(new Uint8Array(digest))
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
 
+      async function ghApiFetch(url, options = {}) {
+        const token = ghConfig.token.trim();
         const headers = {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/vnd.github+json',
-          'Content-Type': 'application/json',
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.headers || {}),
         };
-
-        // 1. 先尝试获取已有文件的 sha
-        let sha;
-        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers, cache: 'no-store' });
-        if (getRes.ok) {
-          const fileData = await getRes.json();
-          sha = fileData.sha;
-        } else if (getRes.status === 401) {
-          throw new Error('Token 无效或已过期，请检查 GitHub 设置');
-        } else if (getRes.status === 403) {
-          throw new Error('Token 权限不足，请确保勾选了 Contents 的 Read and write 权限');
-        } else if (getRes.status !== 404) {
-          throw new Error(`读取 ${filePath} 失败（HTTP ${getRes.status}）`);
+        const res = await fetch(url, { ...options, headers, cache: 'no-store' });
+        if (!res.ok) {
+          if (res.status === 401) throw new Error('Token 无效或已过期，请检查 GitHub 设置');
+          if (res.status === 403) throw new Error('Token 权限不足，请确保勾选 Contents 的 Read and write 权限');
+          if (res.status === 409 || res.status === 422) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson.message || '';
+            if (msg.toLowerCase().includes('fast forward')) {
+              throw new Error('检测到云端有同伴的新提交，请先在 GitHub 设置中拉取最新进度后再同步');
+            }
+            throw new Error(msg || `云端提交冲突（HTTP ${res.status}）`);
+          }
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson.message || `GitHub API 请求失败（HTTP ${res.status}）`);
         }
-
-        // 2. PUT 写入新内容
-        const body = {
-          message: commitMessage,
-          content: utf8ToBase64(contentStr),
-          branch: branch,
-        };
-        if (sha) body.sha = sha;
-
-        const putRes = await fetch(apiUrl, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify(body),
-        });
-
-        if (!putRes.ok) {
-          if (putRes.status === 401) throw new Error('Token 无效或已过期');
-          if (putRes.status === 403) throw new Error('没有写入该仓库的权限，请检查 Token 权限或 Collaborator 状态');
-          if (putRes.status === 409) throw new Error('云端文件有冲突，请刷新拉取最新进度后重试');
-          const errJson = await putRes.json().catch(() => ({}));
-          throw new Error(errJson.message || `写入 ${filePath} 失败（HTTP ${putRes.status}）`);
-        }
+        return res.json();
       }
 
-      // 一键同步 data.json 和 README.md 到 GitHub
+      // 弹出清理远端旧 logs/*.md 的三选一确认框，返回 'cleanup' | 'keep' | 'cancel'
+      function askCleanupConfirmation(stalePaths) {
+        return new Promise((resolve) => {
+          const listEl = document.getElementById('sync-cleanup-list');
+          listEl.innerHTML = '';
+          stalePaths.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = `• ${p}`;
+            listEl.appendChild(li);
+          });
+
+          const btnConfirm = document.getElementById('btn-cleanup-confirm');
+          const btnKeep = document.getElementById('btn-cleanup-keep');
+          const btnCancel = document.getElementById('btn-cleanup-cancel');
+          const btnCancelX = document.getElementById('btn-cleanup-cancel-x');
+
+          const finish = (choice) => {
+            btnConfirm.onclick = null;
+            btnKeep.onclick = null;
+            btnCancel.onclick = null;
+            btnCancelX.onclick = null;
+            closeModal('modal-sync-cleanup');
+            resolve(choice);
+          };
+
+          btnConfirm.onclick = () => finish('cleanup');
+          btnKeep.onclick = () => finish('keep');
+          btnCancel.onclick = () => finish('cancel');
+          btnCancelX.onclick = () => finish('cancel');
+
+          openModal('modal-sync-cleanup');
+        });
+      }
+
       async function syncToGitHub() {
         if (isSyncing) return;
         if (!ghConfig.token) {
@@ -729,28 +1463,145 @@
           return;
         }
 
+        const repo = ghConfig.repo.trim();
+        const branch = ghConfig.branch.trim() || 'main';
         const syncBtn = document.getElementById('btn-gh-sync');
         const syncText = document.getElementById('gh-sync-text');
+
         isSyncing = true;
         syncBtn.disabled = true;
-        syncText.textContent = '同步中...';
+        syncText.textContent = '比对中...';
         updateGhStatusUi('syncing');
 
         try {
+          // 1. 拉取分支 HEAD、Base Tree 与全仓树结构（共 3 次 GET）
+          const refData = await ghApiFetch(`https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
+          const headCommitSha = refData.object.sha;
+
+          const commitData = await ghApiFetch(`https://api.github.com/repos/${repo}/git/commits/${headCommitSha}`);
+          const baseTreeSha = commitData.tree.sha;
+
+          const treeData = await ghApiFetch(`https://api.github.com/repos/${repo}/git/trees/${baseTreeSha}?recursive=1`);
+          const remoteShas = new Map();
+          const remoteLogPaths = [];
+          (treeData.tree || []).forEach(item => {
+            if (item.type === 'blob') {
+              remoteShas.set(item.path, item.sha);
+              if (item.path.startsWith('logs/') && item.path.endsWith('.md')) {
+                remoteLogPaths.push(item.path);
+              }
+            }
+          });
+
+          // 2. 组装目标文件内容（data.json、README.md 以及所有当前已通关的 logs/*.md）
+          const desiredFiles = new Map();
+          const desiredLogPaths = new Set();
+
           const dataPayload = JSON.stringify({
             app: 'sts2_coop_matrix',
-            version: 1,
+            version: 2,
             updatedAt: new Date().toISOString(),
             data: state,
           }, null, 2);
+          desiredFiles.set('data.json', dataPayload);
+          desiredFiles.set('README.md', generateReadmeMarkdown());
 
-          const readmeContent = generateReadmeMarkdown();
+          let doneCount = 0;
+          const totalCount = state.heroes.length * state.heroes.length;
+          state.heroes.forEach(rowHero => {
+            state.heroes.forEach(colHero => {
+              const key = comboKey(rowHero.id, colHero.id);
+              if (state.cleared[key]) {
+                doneCount++;
+                const path = getReportRepoPath(rowHero, colHero);
+                desiredLogPaths.add(path);
+                desiredFiles.set(path, generateReportMarkdown(key, rowHero, colHero));
+              }
+            });
+          });
 
-          await upsertGitHubFile('data.json', dataPayload, 'chore: 同步杀戮尖塔2双人通关进度');
-          await upsertGitHubFile('README.md', readmeContent, 'docs: 自动更新双人通关进度表');
+          // 3. 本地计算 Git Blob SHA-1，跳过内容完全一致的文件
+          const treeEntries = [];
+          let updatedLogsCount = 0;
+          for (const [path, content] of desiredFiles.entries()) {
+            const localSha = await computeGitBlobSha(content);
+            if (remoteShas.get(path) !== localSha) {
+              treeEntries.push({
+                path,
+                mode: '100644',
+                type: 'blob',
+                content,
+              });
+              if (path.startsWith('logs/')) updatedLogsCount++;
+            }
+          }
 
+          // 4. 检测需要清理的旧 logs/*.md，如有则弹窗向用户二次确认
+          const staleLogs = remoteLogPaths.filter(p => !desiredLogPaths.has(p));
+          let deletedLogsCount = 0;
+          if (staleLogs.length > 0) {
+            const choice = await askCleanupConfirmation(staleLogs);
+            if (choice === 'cancel') {
+              updateGhStatusUi('ok');
+              showToast('已取消同步', 'info');
+              return;
+            }
+            if (choice === 'cleanup') {
+              staleLogs.forEach(p => {
+                treeEntries.push({
+                  path: p,
+                  mode: '100644',
+                  type: 'blob',
+                  sha: null, // Git Tree 删除该文件
+                });
+              });
+              deletedLogsCount = staleLogs.length;
+            }
+          }
+
+          if (treeEntries.length === 0) {
+            clearUnsynced();
+            updateGhStatusUi('ok');
+            showToast('☁️ 云端已是最新状态，无需重复提交', 'success');
+            return;
+          }
+
+          // 5. 创建新 Tree -> 单次原子 Commit -> 推进分支（共 3 次写请求）
+          syncText.textContent = '提交中...';
+          const newTree = await ghApiFetch(`https://api.github.com/repos/${repo}/git/trees`, {
+            method: 'POST',
+            body: JSON.stringify({
+              base_tree: baseTreeSha,
+              tree: treeEntries,
+            }),
+          });
+
+          const details = [];
+          if (updatedLogsCount > 0) details.push(`更新 ${updatedLogsCount} 篇战报`);
+          if (deletedLogsCount > 0) details.push(`清理 ${deletedLogsCount} 篇旧战报`);
+          const detailSuffix = details.length ? `，${details.join('、')}` : '';
+          const commitMessage = `chore: 同步双人通关进度与战报 (${doneCount}/${totalCount}${detailSuffix})`;
+
+          const newCommit = await ghApiFetch(`https://api.github.com/repos/${repo}/git/commits`, {
+            method: 'POST',
+            body: JSON.stringify({
+              message: commitMessage,
+              tree: newTree.sha,
+              parents: [headCommitSha],
+            }),
+          });
+
+          await ghApiFetch(`https://api.github.com/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              sha: newCommit.sha,
+              force: false,
+            }),
+          });
+
+          clearUnsynced();
           updateGhStatusUi('ok');
-          showToast('☁️ 同步成功！data.json 与 README.md 已更新', 'success');
+          showToast(`☁️ 同步成功！本次单次提交 ${treeEntries.length} 个变更文件${detailSuffix}`, 'success');
         } catch (err) {
           console.error('GitHub 同步失败:', err);
           updateGhStatusUi('error');
@@ -759,6 +1610,178 @@
           isSyncing = false;
           syncBtn.disabled = false;
           syncText.textContent = '同步到 GitHub';
+        }
+      }
+
+      /* ==================== 程序化双英雄矢量海报（供未来新英雄无缝降级） ==================== */
+      function drawFallbackPoster(canvas, rowHero, colHero, title) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#090c16');
+        bg.addColorStop(0.5, '#0f1424');
+        bg.addColorStop(1, '#080a12');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 左侧 OO 英雄光晕
+        const gL = ctx.createRadialGradient(W * 0.28, H * 0.48, 12, W * 0.28, H * 0.48, 340);
+        gL.addColorStop(0, colHero.color + '66');
+        gL.addColorStop(0.55, colHero.color + '22');
+        gL.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gL;
+        ctx.fillRect(0, 0, W, H);
+
+        // 右侧 CY 英雄光晕
+        const gR = ctx.createRadialGradient(W * 0.72, H * 0.48, 12, W * 0.72, H * 0.48, 340);
+        gR.addColorStop(0, rowHero.color + '66');
+        gR.addColorStop(0.55, rowHero.color + '22');
+        gR.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gR;
+        ctx.fillRect(0, 0, W, H);
+
+        // 塔罗几何外环
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.47, 195, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.47, 178, 0, Math.PI * 2); ctx.stroke();
+
+        // 双色能量连线
+        const lineG = ctx.createLinearGradient(W * 0.28, H * 0.47, W * 0.72, H * 0.47);
+        lineG.addColorStop(0, colHero.color);
+        lineG.addColorStop(0.5, '#fef08a');
+        lineG.addColorStop(1, rowHero.color);
+        ctx.strokeStyle = lineG;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(W * 0.28, H * 0.47); ctx.lineTo(W * 0.72, H * 0.47); ctx.stroke();
+
+        // 左右双英雄徽章圆盘
+        [[W * 0.28, colHero], [W * 0.72, rowHero]].forEach(([cx, h]) => {
+          ctx.fillStyle = '#0d1220';
+          ctx.strokeStyle = h.color;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(cx, H * 0.47, 84, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = '72px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(h.icon, cx, H * 0.48);
+        });
+
+        // 双色细边线
+        const fg = ctx.createLinearGradient(0, 0, W, H);
+        fg.addColorStop(0, colHero.color + '88');
+        fg.addColorStop(1, rowHero.color + '88');
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(16, 16, W - 32, H - 32);
+      }
+
+      /* ==================== 轻盈四季气候粒子（克制不抢海报风头） ==================== */
+      function startSeasonAmbience(seasonKey) {
+        stopSeasonAmbience();
+        const canvas = document.getElementById('season-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.classList.remove('hidden');
+
+        const resize = () => {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        };
+        resize();
+
+        // 严格限制仅 16 颗边缘轻盈粒子，低透明度，绝不喧宾夺主
+        const count = 16;
+        const particles = Array.from({ length: count }, (_, i) => {
+          // 优先分布在画面左右外侧区域（弹窗边缘外）
+          const onLeft = i % 2 === 0;
+          const x = onLeft
+            ? Math.random() * (canvas.width * 0.26)
+            : canvas.width * 0.74 + Math.random() * (canvas.width * 0.26);
+          return {
+            x,
+            y: Math.random() * canvas.height,
+            r: 2.2 + Math.random() * 3.4,
+            vx: (Math.random() - 0.5) * 0.45 + (seasonKey === 'spring' || seasonKey === 'autumn' ? 0.25 : 0),
+            vy: seasonKey === 'summer' ? -(0.2 + Math.random() * 0.35) : (0.3 + Math.random() * 0.55),
+            phase: Math.random() * Math.PI * 2,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.025,
+            alpha: 0.20 + Math.random() * 0.24,
+          };
+        });
+
+        function tick() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          particles.forEach(p => {
+            p.phase += 0.025;
+            p.x += p.vx + Math.sin(p.phase) * 0.25;
+            p.y += p.vy;
+            p.rot += p.vRot;
+
+            if (p.y > canvas.height + 16) p.y = -12;
+            if (p.y < -16) p.y = canvas.height + 12;
+            if (p.x > canvas.width + 16) p.x = -12;
+            if (p.x < -16) p.x = canvas.width + 12;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+
+            if (seasonKey === 'spring') {
+              // 淡樱粉微瓣
+              ctx.globalAlpha = p.alpha;
+              ctx.fillStyle = '#f9a8d4';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 1.45, p.r * 0.75, 0, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (seasonKey === 'summer') {
+              // 夏夜柔萤微光
+              const pulse = 0.55 + 0.45 * Math.sin(p.phase * 1.6);
+              ctx.globalAlpha = p.alpha * pulse;
+              ctx.fillStyle = '#d9f99d';
+              ctx.shadowColor = '#bef264';
+              ctx.shadowBlur = 10;
+              ctx.beginPath();
+              ctx.arc(0, 0, p.r * 0.75, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (seasonKey === 'autumn') {
+              // 琥珀秋叶微片
+              ctx.globalAlpha = p.alpha;
+              ctx.fillStyle = '#fb923c';
+              ctx.beginPath();
+              ctx.moveTo(0, -p.r * 1.5);
+              ctx.quadraticCurveTo(p.r * 1.2, 0, 0, p.r * 1.5);
+              ctx.quadraticCurveTo(-p.r * 1.2, 0, 0, -p.r * 1.5);
+              ctx.fill();
+            } else {
+              // 冬日微雪晶
+              ctx.globalAlpha = p.alpha;
+              ctx.fillStyle = '#e0f2fe';
+              ctx.beginPath();
+              ctx.arc(0, 0, p.r * 0.75, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          });
+
+          seasonAnimId = requestAnimationFrame(tick);
+        }
+
+        seasonAnimId = requestAnimationFrame(tick);
+      }
+
+      function stopSeasonAmbience() {
+        if (seasonAnimId !== null) {
+          cancelAnimationFrame(seasonAnimId);
+          seasonAnimId = null;
+        }
+        const canvas = document.getElementById('season-canvas');
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.add('hidden');
         }
       }
 
@@ -782,7 +1805,7 @@
         setTimeout(() => {
           toast.classList.add('opacity-0', 'translate-y-2');
           setTimeout(() => toast.remove(), 300);
-        }, 2800);
+        }, 3200);
       }
 
       /* ==================== 进度计算与庆祝 ==================== */
@@ -821,11 +1844,10 @@
         matrixTable.innerHTML = '';
         const heroes = state.heroes;
 
-        // 1. 表头（横轴：我的英雄）
+        // 1. 表头（横轴：OO）
         const thead = document.createElement('thead');
         const headRow = document.createElement('tr');
 
-        // 左上角玩家名交互单元格（sticky 左+上）
         const cornerTh = document.createElement('th');
         cornerTh.className = 'sticky top-0 left-0 z-30 bg-[#0f131d] border-b border-r border-spire-border p-2.5 sm:p-3 min-w-[128px] sm:min-w-[148px] text-left align-middle';
         cornerTh.innerHTML = `
@@ -851,18 +1873,17 @@
         `;
         headRow.appendChild(cornerTh);
 
-        // 横轴各英雄列头（sticky 上）
         heroes.forEach((hero, colIdx) => {
           const th = document.createElement('th');
           th.dataset.colIdx = colIdx;
-          th.className = 'sticky top-0 z-20 bg-[#11151f] border-b border-r border-spire-border/80 p-2.5 sm:p-3 min-w-[96px] sm:min-w-[112px] transition-colors duration-150';
+          th.className = 'sticky top-0 z-20 bg-[#11151f] border-b border-r border-spire-border/80 p-2.5 sm:p-3 min-w-[100px] sm:min-w-[118px] transition-colors duration-150';
           th.innerHTML = `
             <div class="flex flex-col items-center gap-1.5">
               <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shadow-inner border"
                 style="background-color: ${hero.color}20; border-color: ${hero.color}55;">
                 ${escapeHtml(hero.icon)}
               </span>
-              <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate max-w-[96px]" style="color: ${hero.color}">
+              <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate max-w-[100px]" style="color: ${hero.color}">
                 ${escapeHtml(hero.name)}
               </span>
             </div>
@@ -873,13 +1894,12 @@
         thead.appendChild(headRow);
         matrixTable.appendChild(thead);
 
-        // 2. 表体（纵轴：朋友的英雄 + 打卡单元格）
+        // 2. 表体（纵轴：CY）
         const tbody = document.createElement('tbody');
 
         heroes.forEach((rowHero, rowIdx) => {
           const tr = document.createElement('tr');
 
-          // 纵轴英雄行头（sticky 左）
           const rowTh = document.createElement('th');
           rowTh.dataset.rowIdx = rowIdx;
           rowTh.className = 'sticky left-0 z-20 bg-[#11151f] border-b border-r border-spire-border/80 px-3 py-2.5 text-left transition-colors duration-150';
@@ -889,62 +1909,86 @@
                 style="background-color: ${rowHero.color}20; border-color: ${rowHero.color}55;">
                 ${escapeHtml(rowHero.icon)}
               </span>
-              <span class="text-xs sm:text-sm font-semibold truncate max-w-[88px] sm:max-w-[100px]" style="color: ${rowHero.color}">
+              <span class="text-xs sm:text-sm font-semibold truncate max-w-[88px] sm:max-w-[104px]" style="color: ${rowHero.color}">
                 ${escapeHtml(rowHero.name)}
               </span>
             </div>
           `;
           tr.appendChild(rowTh);
 
-          // 打卡单元格
           heroes.forEach((colHero, colIdx) => {
             const key = comboKey(rowHero.id, colHero.id);
             const isCleared = Boolean(state.cleared[key]);
-            const noteText = (state.notes[key] || '').trim();
+            const report = state.reports[key] ? normalizeReport(state.reports[key]) : null;
+            const meta = getComboMeta(key, rowHero, colHero);
+            const hasNote = hasReportNotes(report);
+            const hasVideo = hasReportVideos(report);
 
             const td = document.createElement('td');
             td.dataset.rowIdx = rowIdx;
             td.dataset.colIdx = colIdx;
             td.dataset.key = key;
-            td.className = `relative group border-b border-r border-spire-border/60 h-[76px] sm:h-[84px] text-center align-middle cursor-pointer select-none transition-all duration-150 ${
-              isCleared ? 'cell-cleared' : 'bg-spire-card/40 hover:bg-slate-800/60'
+            td.className = `relative group border-b border-r border-spire-border/60 h-[82px] sm:h-[90px] text-center align-middle cursor-pointer select-none transition-all duration-150 ${
+              isCleared ? 'cell-cleared' : 'bg-spire-card/40 hover:bg-slate-800/65'
             }`;
 
-            // 对号视觉
-            const checkHtml = isCleared
-              ? `<span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/50 text-amber-300 text-2xl font-bold shadow-[0_0_15px_rgba(251,191,36,0.35)] animate-check-pop">✓</span>`
-              : `<span class="inline-block w-2 h-2 rounded-full bg-slate-700/40 group-hover:bg-slate-500/60 transition"></span>`;
+            // 鼠标悬停提示
+            const tooltipParts = [`「${meta.title}」 ${state.playerCol}:${colHero.name} × ${state.playerRow}:${rowHero.name}`];
+            if (isCleared) {
+              tooltipParts.push(`已通关 · ${formatDifficulty(report)}`);
+              if (report?.clearedAt) tooltipParts.push(report.clearedAt);
+              if (report?.summary) tooltipParts.push(report.summary);
+            } else {
+              tooltipParts.push('点击欣赏专属海报（不自动打卡）');
+            }
+            td.title = tooltipParts.join('\n');
 
-            // 角落备注指示点 / 悬浮备注按钮
-            const noteTriggerHtml = noteText
-              ? `<button type="button" data-note-btn="true" title="${escapeHtml(noteText)}"
-                   class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center hover:bg-slate-700/80 transition">
-                   <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]"></span>
-                 </button>`
-              : `<button type="button" data-note-btn="true" title="添加备注（也可右键点击格子）"
-                   class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-300 hover:bg-slate-700/70 transition">
-                   ✎
-                 </button>`;
-
-            td.innerHTML = `${checkHtml}${noteTriggerHtml}`;
-
-            // 点击切换通关状态
-            td.addEventListener('click', (e) => {
-              if (e.target.closest('[data-note-btn="true"]')) {
-                e.stopPropagation();
-                openNoteModal(key, rowHero, colHero);
-                return;
+            // 角落状态徽标（区分 有心得 / 有视频）
+            let badgesHtml = '';
+            if (hasNote || hasVideo) {
+              badgesHtml = `<div class="absolute top-1.5 right-1.5 flex items-center gap-1 pointer-events-none">`;
+              if (hasNote) {
+                badgesHtml += `<span class="inline-flex items-center justify-center w-4 h-4 rounded bg-sky-500/20 border border-sky-400/40 text-[10px]" title="有心得">📝</span>`;
               }
-              toggleCell(key, td, rowHero, colHero);
+              if (hasVideo) {
+                badgesHtml += `<span class="inline-flex items-center justify-center w-4 h-4 rounded bg-fuchsia-500/20 border border-fuchsia-400/40 text-[10px]" title="有视频录像">🎬</span>`;
+              }
+              badgesHtml += `</div>`;
+            }
+
+            if (isCleared) {
+              const diffShort = formatShortDifficulty(report);
+              const seasonIcon = (SEASONS[report?.season] || SEASONS[inferSeason(report?.clearedAt)]).icon;
+              td.innerHTML = `
+                <div class="flex flex-col items-center justify-center gap-1">
+                  <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-400/15 border border-amber-400/50 text-amber-300 text-xl font-bold shadow-[0_0_14px_rgba(251,191,36,0.32)]">✓</span>
+                  <span class="text-[10px] font-semibold tracking-wide text-amber-200/85 tabular-nums">${escapeHtml(diffShort)} ${seasonIcon}</span>
+                </div>
+                ${badgesHtml}
+              `;
+            } else {
+              td.innerHTML = `
+                <div class="flex flex-col items-center justify-center gap-1">
+                  <span class="inline-block w-2 h-2 rounded-full bg-slate-700/60 group-hover:scale-125 transition" style="box-shadow: 0 0 0 0 transparent;"></span>
+                  <span class="text-[10px] text-slate-500/0 group-hover:text-slate-300/85 transition truncate max-w-[88px] px-1">
+                    ${escapeHtml(meta.title)}
+                  </span>
+                </div>
+                ${badgesHtml}
+              `;
+            }
+
+            // 单击任何格子都先弹出专属海报与战报弹窗（未通关绝不直接打卡！）
+            td.addEventListener('click', () => {
+              openReportModal(key, rowHero, colHero, false);
             });
 
-            // 右键打开备注
+            // 右键同样打开弹窗（未通关时直接展开草稿/编辑）
             td.addEventListener('contextmenu', (e) => {
               e.preventDefault();
-              openNoteModal(key, rowHero, colHero);
+              openReportModal(key, rowHero, colHero, true);
             });
 
-            // 悬停联动高亮横轴与纵轴
             td.addEventListener('mouseenter', () => highlightCrosshair(rowIdx, colIdx, true));
             td.addEventListener('mouseleave', () => highlightCrosshair(rowIdx, colIdx, false));
 
@@ -956,45 +2000,10 @@
 
         matrixTable.appendChild(tbody);
 
-        // 绑定玩家名编辑事件
         document.getElementById('edit-player-col').addEventListener('click', () => editPlayerName('col'));
         document.getElementById('edit-player-row').addEventListener('click', () => editPlayerName('row'));
 
         updateProgress(false);
-      }
-
-      /* ==================== 单元格交互 ==================== */
-      function toggleCell(key, td, rowHero, colHero) {
-        const nextState = !state.cleared[key];
-        if (nextState) {
-          state.cleared[key] = true;
-        } else {
-          delete state.cleared[key];
-        }
-        saveState();
-
-        // 局部更新单元格，保留平滑动画
-        const noteText = (state.notes[key] || '').trim();
-        td.classList.toggle('cell-cleared', nextState);
-        td.classList.toggle('bg-spire-card/40', !nextState);
-        td.classList.toggle('hover:bg-slate-800/60', !nextState);
-
-        const checkHtml = nextState
-          ? `<span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/50 text-amber-300 text-2xl font-bold shadow-[0_0_15px_rgba(251,191,36,0.35)] animate-check-pop">✓</span>`
-          : `<span class="inline-block w-2 h-2 rounded-full bg-slate-700/40 group-hover:bg-slate-500/60 transition"></span>`;
-
-        const noteTriggerHtml = noteText
-          ? `<button type="button" data-note-btn="true" title="${escapeHtml(noteText)}"
-               class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center hover:bg-slate-700/80 transition">
-               <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]"></span>
-             </button>`
-          : `<button type="button" data-note-btn="true" title="添加备注（也可右键点击格子）"
-               class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-300 hover:bg-slate-700/70 transition">
-               ✎
-             </button>`;
-
-        td.innerHTML = `${checkHtml}${noteTriggerHtml}`;
-        updateProgress(true);
       }
 
       function highlightCrosshair(rowIdx, colIdx, active) {
@@ -1007,6 +2016,245 @@
         const colCells = matrixTable.querySelectorAll(`tbody td[data-col-idx="${colIdx}"]`);
         rowCells.forEach(c => c.classList.toggle('cell-crosshair', active));
         colCells.forEach(c => c.classList.toggle('cell-crosshair', active));
+      }
+
+      /* ==================== 专属海报 & 独立战报弹窗 ==================== */
+      function applySeasonSelection(seasonKey) {
+        if (!SEASONS[seasonKey]) seasonKey = inferSeason();
+        if (currentModalContext) currentModalContext.season = seasonKey;
+        const meta = SEASONS[seasonKey];
+
+        const posterTag = document.getElementById('report-poster-season-tag');
+        posterTag.textContent = `${meta.icon} ${meta.fullLabel} · ${meta.hint}`;
+
+        document.querySelectorAll('[data-season-pick]').forEach(btn => {
+          const active = btn.dataset.seasonPick === seasonKey;
+          btn.classList.toggle('bg-white/15', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-white/25', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+
+        startSeasonAmbience(seasonKey);
+      }
+
+      function updateAscensionControlState() {
+        const input = document.getElementById('report-asc-input');
+        const decBtn = document.getElementById('btn-asc-dec');
+        const val = clampAscension(input.value);
+        decBtn.disabled = val <= MIN_ASCENSION;
+      }
+
+      function renderVideoRows(videos) {
+        const list = document.getElementById('report-videos-list');
+        list.innerHTML = '';
+        const items = Array.isArray(videos) && videos.length > 0 ? videos : [];
+        if (items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-xs text-slate-500 rounded-xl border border-dashed border-spire-border/80 px-3.5 py-2.5 text-center';
+          empty.textContent = '暂无视频链接，点击右上角「＋ 添加视频」添加 B站 / YouTube / GitHub Releases 录像';
+          list.appendChild(empty);
+          return;
+        }
+        items.forEach(v => appendVideoRow(v.title || '', v.url || ''));
+      }
+
+      function appendVideoRow(title = '', url = '') {
+        const list = document.getElementById('report-videos-list');
+        // 若当前显示空占位提示则先移除
+        if (list.children.length === 1 && !list.children[0].dataset.videoRow) {
+          list.innerHTML = '';
+        }
+
+        const row = document.createElement('div');
+        row.dataset.videoRow = 'true';
+        row.className = 'flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl bg-spire-bg/85 border border-spire-border/80 p-2';
+
+        const plat = detectVideoPlatform(url);
+        row.innerHTML = `
+          <div class="flex items-center gap-1.5 sm:w-40 shrink-0">
+            <span data-plat-icon class="text-sm w-5 text-center shrink-0" title="${plat.name}">${plat.icon}</span>
+            <input type="text" data-video-title maxlength="40" placeholder="标题（如 OO视角）" value="${escapeHtml(title)}"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-spire-panel border border-spire-border text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400/70" />
+          </div>
+          <div class="flex items-center gap-1.5 flex-1 min-w-0">
+            <input type="url" data-video-url placeholder="https://www.bilibili.com/video/BV..." value="${escapeHtml(url)}"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-spire-panel border border-spire-border text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400/70" />
+            <a data-video-open href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer"
+              class="px-2 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-spire-border shrink-0 ${url ? '' : 'opacity-40 pointer-events-none'}"
+              title="在新标签页打开视频">↗</a>
+            <button type="button" data-video-del title="删除此视频"
+              class="px-2 py-1.5 rounded-lg text-xs bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/20 shrink-0">✕</button>
+          </div>
+        `;
+
+        const urlInput = row.querySelector('[data-video-url]');
+        const iconSpan = row.querySelector('[data-plat-icon]');
+        const openLink = row.querySelector('[data-video-open]');
+        urlInput.addEventListener('input', () => {
+          const val = urlInput.value.trim();
+          const p = detectVideoPlatform(val);
+          iconSpan.textContent = p.icon;
+          iconSpan.title = p.name;
+          if (/^https?:\/\//i.test(val)) {
+            openLink.href = val;
+            openLink.classList.remove('opacity-40', 'pointer-events-none');
+          } else {
+            openLink.href = '#';
+            openLink.classList.add('opacity-40', 'pointer-events-none');
+          }
+        });
+
+        row.querySelector('[data-video-del]').addEventListener('click', () => {
+          row.remove();
+          if (list.querySelectorAll('[data-video-row]').length === 0) {
+            renderVideoRows([]);
+          }
+        });
+
+        list.appendChild(row);
+      }
+
+      function showReportEditorMode(willClear) {
+        document.getElementById('report-preview-panel').classList.add('hidden');
+        document.getElementById('form-report').classList.remove('hidden');
+        document.getElementById('report-will-clear-input').value = willClear ? '1' : '0';
+
+        const isAlreadyCleared = currentModalContext && Boolean(state.cleared[currentModalContext.key]);
+        const saveBtn = document.getElementById('btn-save-report');
+        const unclearBtn = document.getElementById('btn-unclear-combo');
+
+        if (willClear) {
+          saveBtn.textContent = isAlreadyCleared ? '保存战报' : '🏆 确认通关并保存战报';
+          const dateInput = document.getElementById('report-date-input');
+          if (!dateInput.value) {
+            dateInput.value = todayDateStr();
+            applySeasonSelection(inferSeason(dateInput.value));
+          }
+        } else {
+          saveBtn.textContent = '保存备战草稿（暂不打卡）';
+        }
+
+        unclearBtn.classList.toggle('hidden', !isAlreadyCleared);
+      }
+
+      function openReportModal(key, rowHero, colHero, forceEditor = false) {
+        const isCleared = Boolean(state.cleared[key]);
+        const existingRaw = state.reports[key];
+        const report = normalizeReport(existingRaw);
+        const meta = getComboMeta(key, rowHero, colHero);
+        const initialSeason = isCleared && existingRaw?.season
+          ? report.season
+          : inferSeason(isCleared ? report.clearedAt : '');
+
+        currentModalContext = { key, rowHero, colHero, season: initialSeason };
+
+        // 1. 注入双英雄动态融合画风变量
+        const dialog = document.getElementById('report-dialog');
+        dialog.style.setProperty('--hero-col', colHero.color);
+        dialog.style.setProperty('--hero-row', rowHero.color);
+
+        const colPill = document.getElementById('report-col-pill');
+        colPill.style.backgroundColor = `${colHero.color}20`;
+        colPill.style.borderColor = `${colHero.color}66`;
+        colPill.style.color = colHero.color;
+        colPill.textContent = `${state.playerCol} · ${colHero.icon} ${colHero.name}`;
+
+        const rowPill = document.getElementById('report-row-pill');
+        rowPill.style.backgroundColor = `${rowHero.color}20`;
+        rowPill.style.borderColor = `${rowHero.color}66`;
+        rowPill.style.color = rowHero.color;
+        rowPill.textContent = `${state.playerRow} · ${rowHero.icon} ${rowHero.name}`;
+
+        const statusPill = document.getElementById('report-status-pill');
+        if (isCleared) {
+          statusPill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/40';
+          statusPill.textContent = `✓ 已通关 · ${formatDifficulty(report)}`;
+        } else {
+          statusPill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-spire-border';
+          statusPill.textContent = '未通关 · 海报预览';
+        }
+
+        // GitHub 独立战报页外链
+        const ghLink = document.getElementById('report-gh-link');
+        const blobUrl = getReportGitHubBlobUrl(rowHero, colHero);
+        if (isCleared && blobUrl) {
+          ghLink.href = blobUrl;
+          ghLink.classList.remove('hidden');
+          ghLink.classList.add('inline-flex');
+        } else {
+          ghLink.classList.add('hidden');
+          ghLink.classList.remove('inline-flex');
+        }
+
+        // 2. 加载专属海报（无静态海报时自动渲染程序化双英雄矢量海报）
+        const posterImg = document.getElementById('report-poster-img');
+        const fallbackCanvas = document.getElementById('report-fallback-canvas');
+        const showFallback = () => {
+          posterImg.classList.add('hidden');
+          fallbackCanvas.classList.remove('hidden');
+          drawFallbackPoster(fallbackCanvas, rowHero, colHero, meta.title);
+        };
+
+        if (meta.hasStaticPoster && meta.posterPath) {
+          posterImg.onerror = showFallback;
+          posterImg.onload = () => {
+            fallbackCanvas.classList.add('hidden');
+            posterImg.classList.remove('hidden');
+          };
+          posterImg.src = meta.posterPath;
+          posterImg.alt = `${meta.title} 专属双英雄海报`;
+        } else {
+          posterImg.onerror = null;
+          posterImg.removeAttribute('src');
+          showFallback();
+        }
+
+        document.getElementById('report-combo-title').textContent = `「${meta.title}」`;
+        document.getElementById('report-combo-subtitle').textContent = meta.subtitle;
+        document.getElementById('report-combo-lore').textContent = meta.lore;
+
+        const diffBadge = document.getElementById('report-poster-diff-badge');
+        if (isCleared) {
+          diffBadge.textContent = `🔥 ${formatDifficulty(report)}`;
+          diffBadge.classList.remove('hidden');
+        } else {
+          diffBadge.classList.add('hidden');
+        }
+
+        // 3. 填充表单数据
+        document.getElementById('report-key-input').value = key;
+        document.getElementById('report-asc-input').value = clampAscension(report.ascension);
+        document.getElementById('report-extramode-input').value = report.extraMode || '';
+        document.getElementById('report-date-input').value = report.clearedAt || (isCleared ? '' : '');
+        document.getElementById('report-summary-input').value = report.summary || '';
+        document.getElementById('report-col-note').value = report.colNote || '';
+        document.getElementById('report-row-note').value = report.rowNote || '';
+
+        const colLabel = document.getElementById('label-col-note');
+        colLabel.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${colHero.color}"></span><span style="color:${colHero.color}">${escapeHtml(state.playerCol)} 的心得（${escapeHtml(colHero.icon)}${escapeHtml(colHero.name)}）</span>`;
+        const rowLabel = document.getElementById('label-row-note');
+        rowLabel.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${rowHero.color}"></span><span style="color:${rowHero.color}">${escapeHtml(state.playerRow)} 的心得（${escapeHtml(rowHero.icon)}${escapeHtml(rowHero.name)}）</span>`;
+
+        renderVideoRows(report.videos);
+        updateAscensionControlState();
+        applySeasonSelection(initialSeason);
+
+        // 4. 决定显示「海报预览态」还是「完整战报表单态」
+        const hasDraft = Boolean(existingRaw && (hasReportNotes(report) || hasReportVideos(report)));
+        document.getElementById('report-draft-notice').classList.toggle('hidden', !(hasDraft && !isCleared));
+
+        if (isCleared) {
+          showReportEditorMode(true);
+        } else if (forceEditor) {
+          showReportEditorMode(false);
+        } else {
+          document.getElementById('report-preview-panel').classList.remove('hidden');
+          document.getElementById('form-report').classList.add('hidden');
+        }
+
+        openModal('modal-report');
+        document.getElementById('report-scroll-body').scrollTop = 0;
       }
 
       /* ==================== 行内修改玩家昵称 ==================== */
@@ -1022,9 +2270,10 @@
 
         const commit = () => {
           const val = input.value.trim() || (axis === 'col' ? 'OO' : 'CY');
+          const changed = (axis === 'col' ? state.playerCol : state.playerRow) !== val;
           if (axis === 'col') state.playerCol = val;
           else state.playerRow = val;
-          saveState();
+          if (changed) saveState(true);
           renderMatrix();
         };
 
@@ -1062,20 +2311,19 @@
         }
 
         const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        const meta = getComboMeta(picked.key, picked.rowHero, picked.colHero);
 
-        // 清除之前的闪烁
         matrixTable.querySelectorAll('.cell-random-pick').forEach(el => el.classList.remove('cell-random-pick'));
-
         const td = matrixTable.querySelector(`td[data-key="${picked.key}"]`);
         if (td) {
           td.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-          void td.offsetWidth; // 强制重绘以重启动画
+          void td.offsetWidth;
           td.classList.add('cell-random-pick');
           setTimeout(() => td.classList.remove('cell-random-pick'), 3200);
         }
 
         showToast(
-          `🎲 下一局：${state.playerCol}【${picked.colHero.icon}${picked.colHero.name}】 × ${state.playerRow}【${picked.rowHero.icon}${picked.rowHero.name}】`,
+          `🎲 下一局「${meta.title}」：${state.playerCol}【${picked.colHero.icon}${picked.colHero.name}】 × ${state.playerRow}【${picked.rowHero.icon}${picked.rowHero.name}】`,
           'info'
         );
       }
@@ -1217,10 +2465,10 @@
 
             openConfirm(
               `删除英雄「${hero.name}」？`,
-              '删除后该英雄将从横轴与纵轴移除，其他英雄的通关记录与备注会完整保留。',
+              '删除后该英雄将从横轴与纵轴移除，其他英雄的通关记录与战报会完整保留。',
               () => {
                 state.heroes = state.heroes.filter(h => h.id !== hero.id);
-                saveState();
+                saveState(true);
                 renderMatrix();
                 renderManageHeroList();
                 showToast(`已移除英雄「${hero.name}」`, 'info');
@@ -1230,36 +2478,25 @@
         });
       }
 
-      /* ==================== 备注弹窗 ==================== */
-      function openNoteModal(key, rowHero, colHero) {
-        document.getElementById('note-key-input').value = key;
-        document.getElementById('note-combo-subtitle').textContent =
-          `${state.playerCol}：${colHero.icon}${colHero.name}  ×  ${state.playerRow}：${rowHero.icon}${rowHero.name}`;
-        document.getElementById('note-textarea').value = state.notes[key] || '';
-        openModal('modal-note');
-        setTimeout(() => document.getElementById('note-textarea').focus(), 50);
-      }
-
-      /* ==================== 导出 / 导入 / 重置 ==================== */
+      /* ==================== 导出 / 导入 ==================== */
       function exportSave() {
         try {
           const payload = {
             app: 'sts2_coop_matrix',
-            version: 1,
+            version: 2,
             exportedAt: new Date().toISOString(),
             data: state,
           };
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
-          const dateStr = new Date().toISOString().slice(0, 10);
           a.href = url;
-          a.download = `sts2-coop-save-${dateStr}.json`;
+          a.download = `sts2-coop-save-${todayDateStr()}.json`;
           document.body.appendChild(a);
           a.click();
           a.remove();
           URL.revokeObjectURL(url);
-          showToast('存档已导出为 JSON 文件', 'success');
+          showToast('存档已导出为 JSON 文件（含全部战报）', 'success');
         } catch (err) {
           console.error(err);
           showToast('导出失败，请重试', 'error');
@@ -1275,16 +2512,10 @@
             if (!data || !Array.isArray(data.heroes) || data.heroes.length === 0) {
               throw new Error('无效的存档结构');
             }
-            state = {
-              playerCol: typeof data.playerCol === 'string' && data.playerCol.trim() ? data.playerCol : 'OO',
-              playerRow: typeof data.playerRow === 'string' && data.playerRow.trim() ? data.playerRow : 'CY',
-              heroes: data.heroes,
-              cleared: data.cleared && typeof data.cleared === 'object' ? data.cleared : {},
-              notes: data.notes && typeof data.notes === 'object' ? data.notes : {},
-            };
-            saveState();
+            state = normalizeState(data);
+            saveState(true);
             renderMatrix();
-            showToast('存档导入成功！进度已同步', 'success');
+            showToast('存档导入成功！记得点击「同步到 GitHub」上传云端', 'success');
           } catch (err) {
             console.error(err);
             showToast('导入失败：JSON 文件格式不正确', 'error');
@@ -1304,6 +2535,10 @@
         const el = document.getElementById(id);
         el.classList.add('hidden');
         el.classList.remove('flex');
+        if (id === 'modal-report') {
+          stopSeasonAmbience();
+          currentModalContext = null;
+        }
       }
 
       function openConfirm(title, message, onOk) {
@@ -1341,7 +2576,7 @@
           particles.forEach(p => {
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.24; // 重力
+            p.vy += 0.24;
             p.rotation += p.vRot;
             if (frames > 75) p.alpha -= 0.02;
             if (p.alpha > 0) {
@@ -1366,18 +2601,13 @@
         requestAnimationFrame(tick);
       }
 
-      /* ==================== 工具函数 ==================== */
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      /* ==================== 事件绑定与初始化 ==================== */
+      /* ==================== 事件绑定与启动 ==================== */
       function bindEvents() {
+        // 顶部当前季节徽章
+        const curSeason = SEASONS[inferSeason()];
+        const headerSeasonEl = document.getElementById('header-season-badge');
+        if (headerSeasonEl) headerSeasonEl.textContent = `${curSeason.icon} ${curSeason.fullLabel}`;
+
         // 顶部按钮
         document.getElementById('btn-random').addEventListener('click', pickRandomCombo);
         document.getElementById('btn-add-hero').addEventListener('click', () => openHeroModal(null));
@@ -1393,7 +2623,15 @@
         document.getElementById('btn-gh-settings').addEventListener('click', openGhModal);
         document.getElementById('btn-gh-pull-now').addEventListener('click', () => {
           closeModal('modal-github');
-          pullFromGitHub(false);
+          if (hasUnsynced) {
+            openConfirm(
+              '用云端覆盖本地未同步修改？',
+              '你本地有尚未同步的改动，立即拉取将使用云端最新进度覆盖当前浏览器状态。',
+              () => pullFromGitHub(false)
+            );
+          } else {
+            pullFromGitHub(false);
+          }
         });
         document.getElementById('btn-export').addEventListener('click', exportSave);
         document.getElementById('btn-import').addEventListener('click', () => {
@@ -1406,28 +2644,195 @@
         });
         document.getElementById('btn-reset').addEventListener('click', () => {
           openConfirm(
-            '重置所有通关记录？',
-            '此操作将清空所有格子的通关对号与备注，但会保留当前的英雄列表与玩家昵称。',
+            '重置所有通关记录与战报？',
+            '此操作将清空所有格子的通关状态、心得与视频记录（保留当前英雄列表与玩家昵称）。\n\n注：下次点「同步到 GitHub」时可确认清理云端旧战报。',
             () => {
               state.cleared = {};
               state.notes = {};
-              saveState();
+              state.reports = {};
+              saveState(true);
               renderMatrix();
-              showToast('已重置全部通关记录', 'info');
+              showToast('已重置全部通关记录与战报', 'info');
             }
           );
         });
         document.getElementById('btn-replay-celebration').addEventListener('click', launchCelebration);
 
-        // 关闭弹窗按钮与遮罩点击
+        // 关闭弹窗与遮罩点击
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
           btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
         });
-        ['modal-hero', 'modal-manage', 'modal-note', 'modal-confirm', 'modal-github'].forEach(id => {
+        ['modal-hero', 'modal-manage', 'modal-report', 'modal-confirm', 'modal-github', 'modal-lightbox'].forEach(id => {
           const modal = document.getElementById(id);
           modal.addEventListener('click', (e) => {
             if (e.target === modal) closeModal(id);
           });
+        });
+
+        // Esc 键快捷关闭最上层弹窗
+        window.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          const order = ['modal-lightbox', 'modal-confirm', 'modal-hero', 'modal-manage', 'modal-github', 'modal-report'];
+          for (const id of order) {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains('hidden')) {
+              closeModal(id);
+              break;
+            }
+          }
+        });
+
+        // 战报弹窗内部交互
+        document.getElementById('btn-start-clear').addEventListener('click', () => {
+          showReportEditorMode(true);
+        });
+        document.getElementById('btn-edit-draft').addEventListener('click', () => {
+          showReportEditorMode(false);
+        });
+
+        // 高清海报灯箱放大
+        document.getElementById('btn-poster-zoom').addEventListener('click', () => {
+          if (!currentModalContext) return;
+          const { key, rowHero, colHero } = currentModalContext;
+          const meta = getComboMeta(key, rowHero, colHero);
+          const posterImg = document.getElementById('report-poster-img');
+          const fallbackCanvas = document.getElementById('report-fallback-canvas');
+          const lbImg = document.getElementById('lightbox-img');
+          lbImg.src = !posterImg.classList.contains('hidden') && posterImg.src
+            ? posterImg.src
+            : fallbackCanvas.toDataURL('image/png');
+          document.getElementById('lightbox-caption').textContent =
+            `「${meta.title}」 · ${state.playerCol} ${colHero.icon}${colHero.name} × ${state.playerRow} ${rowHero.icon}${rowHero.name}`;
+          openModal('modal-lightbox');
+        });
+
+        // 季节切换按钮（桌面 + 移动）
+        document.querySelectorAll('[data-season-pick]').forEach(btn => {
+          btn.addEventListener('click', () => applySeasonSelection(btn.dataset.seasonPick));
+        });
+
+        // 难度步进器（只能高不能低于 A10）
+        const ascInput = document.getElementById('report-asc-input');
+        document.getElementById('btn-asc-dec').addEventListener('click', () => {
+          const cur = clampAscension(ascInput.value);
+          if (cur <= MIN_ASCENSION) {
+            showToast('难度默认 A10 起，只能高不能低！', 'info');
+            return;
+          }
+          ascInput.value = cur - 1;
+          updateAscensionControlState();
+        });
+        document.getElementById('btn-asc-inc').addEventListener('click', () => {
+          ascInput.value = clampAscension(ascInput.value) + 1;
+          updateAscensionControlState();
+        });
+        ascInput.addEventListener('change', () => {
+          const raw = parseInt(ascInput.value, 10);
+          if (Number.isNaN(raw) || raw < MIN_ASCENSION) {
+            ascInput.value = MIN_ASCENSION;
+            showToast('挑战难度最低为 A10，已自动回正为 A10', 'info');
+          }
+          updateAscensionControlState();
+        });
+        document.querySelectorAll('[data-asc-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ascInput.value = clampAscension(btn.dataset.ascPreset);
+            updateAscensionControlState();
+          });
+        });
+
+        // 日期联动季节
+        const dateInput = document.getElementById('report-date-input');
+        document.getElementById('btn-date-today').addEventListener('click', () => {
+          dateInput.value = todayDateStr();
+          applySeasonSelection(inferSeason(dateInput.value));
+        });
+        dateInput.addEventListener('change', () => {
+          if (dateInput.value) applySeasonSelection(inferSeason(dateInput.value));
+        });
+
+        // 添加视频行
+        document.getElementById('btn-add-video').addEventListener('click', () => {
+          appendVideoRow('', '');
+        });
+
+        // 清空战报文字与视频
+        document.getElementById('btn-clear-report-fields').addEventListener('click', () => {
+          document.getElementById('report-summary-input').value = '';
+          document.getElementById('report-col-note').value = '';
+          document.getElementById('report-row-note').value = '';
+          document.getElementById('report-extramode-input').value = '';
+          renderVideoRows([]);
+        });
+
+        // 取消通关（带二次确认，保留草稿）
+        document.getElementById('btn-unclear-combo').addEventListener('click', () => {
+          if (!currentModalContext) return;
+          const { key, rowHero, colHero } = currentModalContext;
+          const fileName = getReportFileName(rowHero, colHero);
+          openConfirm(
+            '确定取消该组合的通关状态？',
+            `取消后，你填写的心得与视频草稿仍会保留在本地和 data.json 中不会丢失。\n\n下次点击「同步到 GitHub」时，会弹窗向你确认是否清理云端旧战报：\nlogs/${fileName}`,
+            () => {
+              delete state.cleared[key];
+              saveState(true);
+              closeModal('modal-report');
+              renderMatrix();
+              showToast('已取消通关（战报草稿已保留）', 'info');
+            }
+          );
+        });
+
+        // 保存战报表单提交
+        document.getElementById('form-report').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!currentModalContext) return;
+
+          const key = document.getElementById('report-key-input').value;
+          const willClear = document.getElementById('report-will-clear-input').value === '1';
+          const ascVal = parseInt(ascInput.value, 10);
+          if (Number.isNaN(ascVal) || ascVal < MIN_ASCENSION) {
+            ascInput.value = MIN_ASCENSION;
+            showToast('难度最低为 A10，不能低于 A10', 'error');
+            return;
+          }
+
+          const videos = [];
+          document.querySelectorAll('#report-videos-list [data-video-row]').forEach(row => {
+            const title = row.querySelector('[data-video-title]').value.trim();
+            const url = row.querySelector('[data-video-url]').value.trim();
+            if (url) videos.push({ title, url });
+          });
+
+          const wasCleared = Boolean(state.cleared[key]);
+          if (willClear) {
+            state.cleared[key] = true;
+          }
+
+          state.reports[key] = normalizeReport({
+            clearedAt: document.getElementById('report-date-input').value.trim(),
+            ascension: ascVal,
+            extraMode: document.getElementById('report-extramode-input').value.trim(),
+            season: currentModalContext.season || inferSeason(document.getElementById('report-date-input').value),
+            summary: document.getElementById('report-summary-input').value.trim(),
+            colNote: document.getElementById('report-col-note').value.trim(),
+            rowNote: document.getElementById('report-row-note').value.trim(),
+            videos,
+            updatedAt: new Date().toISOString(),
+          });
+
+          saveState(true);
+          closeModal('modal-report');
+          renderMatrix();
+          updateProgress(willClear && !wasCleared);
+
+          if (willClear && !wasCleared) {
+            showToast(`🏆 打卡成功（${formatDifficulty(state.reports[key])}）！记得点击「同步到 GitHub」更新战报页`, 'success');
+          } else if (willClear) {
+            showToast('战报已保存！记得点击「同步到 GitHub」同步到云端', 'success');
+          } else {
+            showToast('备战草稿已保存（尚未标记通关）', 'info');
+          }
         });
 
         // GitHub 设置表单提交
@@ -1448,7 +2853,6 @@
           const name = document.getElementById('hero-name-input').value.trim();
           const color = document.getElementById('hero-color-input').value;
           const icon = document.getElementById('hero-icon-custom').value.trim() || selectedIcon || '🃏';
-
           if (!name) return;
 
           if (editId) {
@@ -1465,41 +2869,21 @@
             showToast(`已添加新英雄「${name}」，矩阵扩展为 ${state.heroes.length}×${state.heroes.length}`, 'success');
           }
 
-          saveState();
+          saveState(true);
           renderMatrix();
           closeModal('modal-hero');
         });
 
-        // 备注表单提交与清空
-        document.getElementById('form-note').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const key = document.getElementById('note-key-input').value;
-          const text = document.getElementById('note-textarea').value.trim();
-          if (text) {
-            state.notes[key] = text;
-            showToast('备注已保存', 'success');
-          } else {
-            delete state.notes[key];
-            showToast('备注已清除', 'info');
-          }
-          saveState();
-          renderMatrix();
-          closeModal('modal-note');
-        });
-
-        document.getElementById('btn-clear-note').addEventListener('click', () => {
-          document.getElementById('note-textarea').value = '';
-        });
-
-        // 确认弹窗按钮
+        // 通用确认弹窗按钮
         document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
           confirmCallback = null;
           closeModal('modal-confirm');
         });
         document.getElementById('btn-confirm-ok').addEventListener('click', () => {
-          if (typeof confirmCallback === 'function') confirmCallback();
+          const cb = confirmCallback;
           confirmCallback = null;
           closeModal('modal-confirm');
+          if (typeof cb === 'function') cb();
         });
       }
 
