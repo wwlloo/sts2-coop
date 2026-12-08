@@ -1,7 +1,7 @@
 {
   "app": "sts2_coop_matrix",
   "version": 1,
-  "updatedAt": "2026-12-08T01:31:04.577Z",
+  "updatedAt": "2026-12-08T01:31:36.875Z",
   "data": {
     "playerCol": "OO",
     "playerRow": "CY",
@@ -39,8 +39,7 @@
     ],
     "cleared": {
       "regent__necrobinder": true,
-      "silent__ironclad": true,
-      "regent__silent": true
+      "silent__ironclad": true
     },
     "notes": {}
   }
