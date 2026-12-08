@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>杀戮尖塔2 · 双人通关打卡矩阵</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans SC"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            spire: {
+              bg: '#090b10',
+              panel: '#11151f',
+              card: '#161b28',
+              border: '#252d3f',
+              gold: '#e5b84b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* 暗黑石板背景纹理与全局细节 */
+    body {
+      background-color: #090b10;
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(229, 184, 75, 0.06), transparent 40%),
+        radial-gradient(circle at 80% 10%, rgba(168, 85, 247, 0.06), transparent 40%);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* 自定义滚动条（适配 N×N 矩阵滚动） */
+    .spire-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .spire-scroll::-webkit-scrollbar-track {
+      background: #0d111a;
+      border-radius: 9999px;
+    }
+    .spire-scroll::-webkit-scrollbar-thumb {
+      background: #2a3347;
+      border-radius: 9999px;
+    }
+    .spire-scroll::-webkit-scrollbar-thumb:hover {
+      background: #3d4a66;
+    }
+
+    /* 勾选对号弹出动画 */
+    @keyframes checkPop {
+      0% { transform: scale(0.4); opacity: 0; }
+      65% { transform: scale(1.18); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-check-pop {
+      animation: checkPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 随机抽中高亮闪烁动画 */
+    @keyframes randomPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px #e5b84b, 0 0 22px rgba(229, 184, 75, 0.65);
+        background-color: rgba(229, 184, 75, 0.16);
+      }
+      50% {
+        box-shadow: 0 0 0 3px #fde047, 0 0 32px rgba(253, 224, 71, 0.9);
+        background-color: rgba(229, 184, 75, 0.28);
+      }
+    }
+    .cell-random-pick {
+      animation: randomPulse 0.75s ease-in-out 4;
+      z-index: 5;
+    }
+
+    /* 悬停联动高亮样式 */
+    .header-highlight {
+      background-color: rgba(255, 255, 255, 0.08) !important;
+      box-shadow: inset 0 0 0 1px rgba(229, 184, 75, 0.55);
+    }
+    .cell-crosshair {
+      background-color: rgba(255, 255, 255, 0.03);
+    }
+
+    /* 单元格已通关微光 */
+    .cell-cleared {
+      background: radial-gradient(circle at center, rgba(229, 184, 75, 0.14) 0%, rgba(22, 27, 40, 0.9) 75%);
+      border-color: rgba(229, 184, 75, 0.35);
+    }
+    .cell-cleared:hover {
+      background: radial-gradient(circle at center, rgba(229, 184, 75, 0.22) 0%, rgba(28, 35, 52, 0.95) 75%);
+    }
+
+    /* 庆祝粒子画布 */
+    #celebration-canvas {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <!-- 全通关庆祝画布 -->
+  <canvas id="celebration-canvas" class="hidden"></canvas>
+
+  <!-- 主容器 -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+
+    <!-- 顶部标题与进度总览卡片 -->
+    <header class="bg-spire-panel/90 backdrop-blur-md border border-spire-border rounded-2xl p-4 sm:p-6 shadow-2xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- 标题区 -->
+        <div class="space-y-1">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-lg shadow-inner">
+              🗼
+            </span>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">
+              杀戮尖塔 2 <span class="text-amber-400/90 font-medium text-base sm:text-lg ml-1">双人通关矩阵</span>
+            </h1>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 pl-11">
+            点击格子打卡通关 · 右键或点右上角可写备注 · 点击玩家名可直接修改
+          </p>
+        </div>
+
+        <!-- 快捷操作按钮组 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-random" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 transition active:scale-95">
+            <span>🎲</span>
+            <span>随机挑一组</span>
+          </button>
+
+          <button id="btn-add-hero" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 transition active:scale-95">
+            <span>＋</span>
+            <span>添加新英雄</span>
+          </button>
+
+          <button id="btn-manage-heroes" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-spire-border transition active:scale-95">
+            <span>⚙️</span>
+            <span>管理英雄</span>
+          </button>
+
+          <div class="h-5 w-px bg-spire-border mx-0.5 hidden sm:block"></div>
+
+          <button id="btn-export" type="button" title="导出 JSON 存档"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 border border-spire-border transition active:scale-95">
+            <span>📤</span>
+            <span>导出</span>
+          </button>
+
+          <button id="btn-import" type="button" title="导入 JSON 存档"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 border border-spire-border transition active:scale-95">
+            <span>📥</span>
+            <span>导入</span>
+          </button>
+          <input id="file-import" type="file" accept="application/json,.json" class="hidden" />
+
+          <button id="btn-reset" type="button" title="重置所有通关记录"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-500/25 transition active:scale-95">
+            <span>↺</span>
+            <span>重置</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 进度条区域 -->
+      <div class="mt-5 pt-4 border-t border-spire-border/70">
+        <div class="flex items-end justify-between gap-2 mb-2">
+          <div class="flex items-baseline gap-2.5">
+            <span class="text-xs uppercase tracking-wider text-slate-400 font-medium">高塔征服进度</span>
+            <span id="progress-count" class="text-lg sm:text-xl font-bold text-slate-100 tabular-nums">0 / 25</span>
+          </div>
+          <span id="progress-percent" class="text-sm sm:text-base font-semibold text-amber-400 tabular-nums">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-800">
+          <div id="progress-bar"
+            class="h-full w-0 rounded-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-300 transition-all duration-500 ease-out shadow-[0_0_12px_rgba(245,158,11,0.5)]">
+          </div>
+        </div>
+      </div>
+
+      <!-- 100% 全通关庆祝横幅（默认隐藏） -->
+      <div id="conquered-banner"
+        class="hidden mt-4 rounded-xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-500/20 border border-amber-400/50 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-[0_0_25px_rgba(245,158,11,0.18)]">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🏆</span>
+          <div>
+            <div class="text-sm sm:text-base font-bold text-amber-200">尖塔已征服！全组合通关达成</div>
+            <div class="text-xs text-amber-300/80">你们已经完成了当前全部双人组合挑战，真正的尖塔传奇！</div>
+          </div>
+        </div>
+        <button id="btn-replay-celebration" type="button"
+          class="text-xs px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/30 transition">
+          再放一次礼花 ✨
+        </button>
+      </div>
+    </header>
+
+    <!-- 核心打卡矩阵卡片 -->
+    <main class="bg-spire-panel/90 backdrop-blur-md border border-spire-border rounded-2xl shadow-2xl overflow-hidden">
+      <div id="matrix-scroll-container" class="spire-scroll overflow-auto max-h-[74vh] relative">
+        <table id="matrix-table" class="w-full border-separate border-spacing-0">
+          <!-- 由 JS 动态渲染 thead 和 tbody -->
+        </table>
+      </div>
+    </main>
+
+    <!-- 底部极简提示 -->
+    <footer class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 px-1">
+      <div>所有数据均自动保存在本地浏览器，建议定期导出 JSON 备份或发给朋友同步。</div>
+      <div id="hero-count-label" class="tabular-nums">当前英雄数：5（5 × 5 组合）</div>
+    </footer>
+  </div>
+
+  <!-- ================= 弹窗 1：添加 / 编辑英雄 ================= -->
+  <div id="modal-hero" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
+        <h2 id="modal-hero-title" class="text-base font-bold text-slate-100">添加新英雄</h2>
+        <button type="button" data-close-modal="modal-hero" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+      </div>
+      <form id="form-hero" class="p-5 space-y-4">
+        <input type="hidden" id="hero-edit-id" />
+
+        <!-- 英雄名称 -->
+        <div>
+          <label for="hero-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">英雄名称</label>
+          <input id="hero-name-input" type="text" required maxlength="16" placeholder="如：愚者"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70" />
+        </div>
+
+        <!-- 主题色选择 -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">主题色</label>
+          <div class="flex flex-wrap items-center gap-2" id="color-swatches">
+            <!-- JS 渲染预设色块 -->
+          </div>
+          <div class="mt-2.5 flex items-center gap-2.5">
+            <input id="hero-color-input" type="color" value="#ec4899"
+              class="w-9 h-9 rounded-lg bg-transparent border border-spire-border cursor-pointer p-0.5" />
+            <span id="hero-color-hex" class="text-xs font-mono text-slate-400">#ec4899</span>
+          </div>
+        </div>
+
+        <!-- 图标选择 -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">专属图标</label>
+          <div id="icon-picker" class="grid grid-cols-8 gap-1.5">
+            <!-- JS 渲染预设图标 -->
+          </div>
+          <div class="mt-2 flex items-center gap-2">
+            <span class="text-xs text-slate-400">或自定义 Emoji/符号：</span>
+            <input id="hero-icon-custom" type="text" maxlength="4" placeholder="🃏"
+              class="w-16 px-2 py-1 rounded-lg bg-spire-bg border border-spire-border text-center text-sm text-slate-100 focus:outline-none focus:border-amber-400/70" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-hero"
+            class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 transition">保存英雄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 弹窗 2：管理英雄列表 ================= -->
+  <div id="modal-manage" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
+        <h2 class="text-base font-bold text-slate-100">管理英雄列表</h2>
+        <button type="button" data-close-modal="modal-manage" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+      </div>
+      <div id="manage-hero-list" class="p-4 space-y-2 overflow-y-auto spire-scroll flex-1">
+        <!-- JS 动态渲染英雄条目 -->
+      </div>
+      <div class="px-5 py-3.5 border-t border-spire-border flex items-center justify-between bg-spire-bg/50">
+        <span class="text-xs text-slate-400">删除英雄不会影响其他英雄的通关记录</span>
+        <button id="btn-manage-add" type="button"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 transition">
+          ＋ 添加新英雄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 弹窗 3：组合备注 ================= -->
+  <div id="modal-note" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-spire-border">
+        <div>
+          <h2 class="text-base font-bold text-slate-100">组合备注</h2>
+          <p id="note-combo-subtitle" class="text-xs text-amber-300/90 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modal-note" class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+      </div>
+      <form id="form-note" class="p-5 space-y-4">
+        <input type="hidden" id="note-key-input" />
+        <div>
+          <label for="note-textarea" class="block text-xs font-medium text-slate-300 mb-1.5">
+            记录进阶等级、通关日期或卡组心得（留空则清除备注）
+          </label>
+          <textarea id="note-textarea" rows="4" maxlength="300" placeholder="例如：A10 通关，2026/12/07，力量战 + 毒猎爽局！"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-spire-bg border border-spire-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400/70 resize-none"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <button id="btn-clear-note" type="button"
+            class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg transition">清空备注</button>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal="modal-note"
+              class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 transition">保存备注</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 弹窗 4：通用二次确认 ================= -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-spire-panel border border-spire-border rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="p-5 space-y-3">
+        <h3 id="confirm-title" class="text-base font-bold text-slate-100">确认操作</h3>
+        <p id="confirm-message" class="text-sm text-slate-400 leading-relaxed"></p>
+      </div>
+      <div class="px-5 py-3.5 bg-spire-bg/60 border-t border-spire-border flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button"
+          class="px-4 py-2 rounded-xl text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 transition">取消</button>
+        <button id="btn-confirm-ok" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 transition">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 提示容器 -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * 杀戮尖塔2 双人通关打卡矩阵 - 核心逻辑
+     * 数据持久化于 localStorage，所有记录以 `${rowHeroId}__${colHeroId}` 为键，保证增删英雄不影响其他组合。
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'sts2_coop_matrix_v1';
+
+      // 默认预置 5 位英雄
+      const DEFAULT_HEROES = [
+        { id: 'ironclad', name: '铁甲战士', color: '#ef4444', icon: '⚔️' },
+        { id: 'silent', name: '静默猎手', color: '#10b981', icon: '🗡️' },
+        { id: 'defect', name: '故障机器人', color: '#38bdf8', icon: '⚡' },
+        { id: 'necrobinder', name: '亡灵契约师', color: '#a855f7', icon: '💀' },
+        { id: 'regent', name: '摄政王', color: '#eab308', icon: '👑' },
+      ];
+
+      // 预设配色与图标供添加/编辑英雄时快速挑选
+      const PRESET_COLORS = [
+        '#ef4444', '#f97316', '#eab308', '#10b981',
+        '#14b8a6', '#38bdf8', '#6366f1', '#a855f7',
+        '#ec4899', '#f43f5e', '#94a3b8'
+      ];
+
+      const PRESET_ICONS = [
+        '⚔️', '🗡️', '⚡', '💀', '👑', '🃏', '🔥', '❄️',
+        '🛡️', '🏹', '🔮', '🌙', '☀️', '🧪', '🐉', '👁️'
+      ];
+
+      // 全局应用状态
+      let state = {
+        playerCol: 'OO',     // 横轴玩家名
+        playerRow: 'CY',     // 纵轴玩家名
+        heroes: [],          // 英雄数组
+        cleared: {},         // { "rowId__colId": true }
+        notes: {},           // { "rowId__colId": "备注文本" }
+      };
+
+      let wasConquered = false;
+      let confirmCallback = null;
+
+      // DOM 引用
+      const matrixTable = document.getElementById('matrix-table');
+      const progressCountEl = document.getElementById('progress-count');
+      const progressPercentEl = document.getElementById('progress-percent');
+      const progressBarEl = document.getElementById('progress-bar');
+      const conqueredBanner = document.getElementById('conquered-banner');
+      const heroCountLabel = document.getElementById('hero-count-label');
+
+      /* ==================== 数据持久化 ==================== */
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length > 0) {
+              state = {
+                playerCol: typeof parsed.playerCol === 'string' && parsed.playerCol.trim() && parsed.playerCol !== '我' ? parsed.playerCol : 'OO',
+                playerRow: typeof parsed.playerRow === 'string' && parsed.playerRow.trim() && parsed.playerRow !== '朋友' ? parsed.playerRow : 'CY',
+                heroes: parsed.heroes,
+                cleared: parsed.cleared && typeof parsed.cleared === 'object' ? parsed.cleared : {},
+                notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+              };
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('读取本地存档失败，将使用默认配置:', err);
+        }
+        state = {
+          playerCol: 'OO',
+          playerRow: 'CY',
+          heroes: DEFAULT_HEROES.map(h => ({ ...h })),
+          cleared: {},
+          notes: {},
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('保存存档失败:', err);
+          showToast('本地存储空间不足，保存失败', 'error');
+        }
+      }
+
+      function comboKey(rowId, colId) {
+        return `${rowId}__${colId}`;
+      }
+
+      /* ==================== Toast 提示 ==================== */
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colorClass =
+          type === 'success' ? 'border-emerald-400/40 bg-emerald-950/90 text-emerald-200' :
+          type === 'error' ? 'border-rose-400/40 bg-rose-950/90 text-rose-200' :
+          'border-amber-400/40 bg-slate-900/95 text-amber-200';
+
+        toast.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-2 ${colorClass}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
+      }
+
+      /* ==================== 进度计算与庆祝 ==================== */
+      function updateProgress(triggerCelebration = false) {
+        const n = state.heroes.length;
+        const total = n * n;
+        let done = 0;
+
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const key = comboKey(state.heroes[r].id, state.heroes[c].id);
+            if (state.cleared[key]) done++;
+          }
+        }
+
+        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+        progressCountEl.textContent = `${done} / ${total}`;
+        progressPercentEl.textContent = `${pct}%`;
+        progressBarEl.style.width = `${pct}%`;
+        heroCountLabel.textContent = `当前英雄数：${n}（${n} × ${n} 组合）`;
+
+        const isConquered = total > 0 && done === total;
+        if (isConquered) {
+          conqueredBanner.classList.remove('hidden');
+          if (triggerCelebration && !wasConquered) {
+            launchCelebration();
+          }
+        } else {
+          conqueredBanner.classList.add('hidden');
+        }
+        wasConquered = isConquered;
+      }
+
+      /* ==================== 矩阵渲染 ==================== */
+      function renderMatrix() {
+        matrixTable.innerHTML = '';
+        const heroes = state.heroes;
+
+        // 1. 表头（横轴：我的英雄）
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+
+        // 左上角玩家名交互单元格（sticky 左+上）
+        const cornerTh = document.createElement('th');
+        cornerTh.className = 'sticky top-0 left-0 z-30 bg-[#0f131d] border-b border-r border-spire-border p-2.5 sm:p-3 min-w-[128px] sm:min-w-[148px] text-left align-middle';
+        cornerTh.innerHTML = `
+          <div class="flex flex-col gap-1.5 text-xs">
+            <div class="flex items-center justify-end gap-1 text-slate-400">
+              <span>横轴</span>
+              <button type="button" id="edit-player-col" title="点击修改横轴玩家名"
+                class="px-1.5 py-0.5 rounded-md bg-slate-800/90 hover:bg-amber-500/20 text-amber-300 font-semibold border border-spire-border/80 transition truncate max-w-[78px]">
+                ${escapeHtml(state.playerCol)}
+              </button>
+              <span class="text-slate-500">→</span>
+            </div>
+            <div class="h-px bg-spire-border/60"></div>
+            <div class="flex items-center justify-start gap-1 text-slate-400">
+              <span class="text-slate-500">↓</span>
+              <button type="button" id="edit-player-row" title="点击修改纵轴玩家名"
+                class="px-1.5 py-0.5 rounded-md bg-slate-800/90 hover:bg-indigo-500/20 text-indigo-300 font-semibold border border-spire-border/80 transition truncate max-w-[78px]">
+                ${escapeHtml(state.playerRow)}
+              </button>
+              <span>纵轴</span>
+            </div>
+          </div>
+        `;
+        headRow.appendChild(cornerTh);
+
+        // 横轴各英雄列头（sticky 上）
+        heroes.forEach((hero, colIdx) => {
+          const th = document.createElement('th');
+          th.dataset.colIdx = colIdx;
+          th.className = 'sticky top-0 z-20 bg-[#11151f] border-b border-r border-spire-border/80 p-2.5 sm:p-3 min-w-[96px] sm:min-w-[112px] transition-colors duration-150';
+          th.innerHTML = `
+            <div class="flex flex-col items-center gap-1.5">
+              <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shadow-inner border"
+                style="background-color: ${hero.color}20; border-color: ${hero.color}55;">
+                ${escapeHtml(hero.icon)}
+              </span>
+              <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate max-w-[96px]" style="color: ${hero.color}">
+                ${escapeHtml(hero.name)}
+              </span>
+            </div>
+          `;
+          headRow.appendChild(th);
+        });
+
+        thead.appendChild(headRow);
+        matrixTable.appendChild(thead);
+
+        // 2. 表体（纵轴：朋友的英雄 + 打卡单元格）
+        const tbody = document.createElement('tbody');
+
+        heroes.forEach((rowHero, rowIdx) => {
+          const tr = document.createElement('tr');
+
+          // 纵轴英雄行头（sticky 左）
+          const rowTh = document.createElement('th');
+          rowTh.dataset.rowIdx = rowIdx;
+          rowTh.className = 'sticky left-0 z-20 bg-[#11151f] border-b border-r border-spire-border/80 px-3 py-2.5 text-left transition-colors duration-150';
+          rowTh.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 shrink-0 rounded-xl flex items-center justify-center text-base shadow-inner border"
+                style="background-color: ${rowHero.color}20; border-color: ${rowHero.color}55;">
+                ${escapeHtml(rowHero.icon)}
+              </span>
+              <span class="text-xs sm:text-sm font-semibold truncate max-w-[88px] sm:max-w-[100px]" style="color: ${rowHero.color}">
+                ${escapeHtml(rowHero.name)}
+              </span>
+            </div>
+          `;
+          tr.appendChild(rowTh);
+
+          // 打卡单元格
+          heroes.forEach((colHero, colIdx) => {
+            const key = comboKey(rowHero.id, colHero.id);
+            const isCleared = Boolean(state.cleared[key]);
+            const noteText = (state.notes[key] || '').trim();
+
+            const td = document.createElement('td');
+            td.dataset.rowIdx = rowIdx;
+            td.dataset.colIdx = colIdx;
+            td.dataset.key = key;
+            td.className = `relative group border-b border-r border-spire-border/60 h-[76px] sm:h-[84px] text-center align-middle cursor-pointer select-none transition-all duration-150 ${
+              isCleared ? 'cell-cleared' : 'bg-spire-card/40 hover:bg-slate-800/60'
+            }`;
+
+            // 对号视觉
+            const checkHtml = isCleared
+              ? `<span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/50 text-amber-300 text-2xl font-bold shadow-[0_0_15px_rgba(251,191,36,0.35)] animate-check-pop">✓</span>`
+              : `<span class="inline-block w-2 h-2 rounded-full bg-slate-700/40 group-hover:bg-slate-500/60 transition"></span>`;
+
+            // 角落备注指示点 / 悬浮备注按钮
+            const noteTriggerHtml = noteText
+              ? `<button type="button" data-note-btn="true" title="${escapeHtml(noteText)}"
+                   class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center hover:bg-slate-700/80 transition">
+                   <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]"></span>
+                 </button>`
+              : `<button type="button" data-note-btn="true" title="添加备注（也可右键点击格子）"
+                   class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-300 hover:bg-slate-700/70 transition">
+                   ✎
+                 </button>`;
+
+            td.innerHTML = `${checkHtml}${noteTriggerHtml}`;
+
+            // 点击切换通关状态
+            td.addEventListener('click', (e) => {
+              if (e.target.closest('[data-note-btn="true"]')) {
+                e.stopPropagation();
+                openNoteModal(key, rowHero, colHero);
+                return;
+              }
+              toggleCell(key, td, rowHero, colHero);
+            });
+
+            // 右键打开备注
+            td.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              openNoteModal(key, rowHero, colHero);
+            });
+
+            // 悬停联动高亮横轴与纵轴
+            td.addEventListener('mouseenter', () => highlightCrosshair(rowIdx, colIdx, true));
+            td.addEventListener('mouseleave', () => highlightCrosshair(rowIdx, colIdx, false));
+
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+
+        matrixTable.appendChild(tbody);
+
+        // 绑定玩家名编辑事件
+        document.getElementById('edit-player-col').addEventListener('click', () => editPlayerName('col'));
+        document.getElementById('edit-player-row').addEventListener('click', () => editPlayerName('row'));
+
+        updateProgress(false);
+      }
+
+      /* ==================== 单元格交互 ==================== */
+      function toggleCell(key, td, rowHero, colHero) {
+        const nextState = !state.cleared[key];
+        if (nextState) {
+          state.cleared[key] = true;
+        } else {
+          delete state.cleared[key];
+        }
+        saveState();
+
+        // 局部更新单元格，保留平滑动画
+        const noteText = (state.notes[key] || '').trim();
+        td.classList.toggle('cell-cleared', nextState);
+        td.classList.toggle('bg-spire-card/40', !nextState);
+        td.classList.toggle('hover:bg-slate-800/60', !nextState);
+
+        const checkHtml = nextState
+          ? `<span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/50 text-amber-300 text-2xl font-bold shadow-[0_0_15px_rgba(251,191,36,0.35)] animate-check-pop">✓</span>`
+          : `<span class="inline-block w-2 h-2 rounded-full bg-slate-700/40 group-hover:bg-slate-500/60 transition"></span>`;
+
+        const noteTriggerHtml = noteText
+          ? `<button type="button" data-note-btn="true" title="${escapeHtml(noteText)}"
+               class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center hover:bg-slate-700/80 transition">
+               <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]"></span>
+             </button>`
+          : `<button type="button" data-note-btn="true" title="添加备注（也可右键点击格子）"
+               class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-300 hover:bg-slate-700/70 transition">
+               ✎
+             </button>`;
+
+        td.innerHTML = `${checkHtml}${noteTriggerHtml}`;
+        updateProgress(true);
+      }
+
+      function highlightCrosshair(rowIdx, colIdx, active) {
+        const colTh = matrixTable.querySelector(`thead th[data-col-idx="${colIdx}"]`);
+        const rowTh = matrixTable.querySelector(`tbody th[data-row-idx="${rowIdx}"]`);
+        if (colTh) colTh.classList.toggle('header-highlight', active);
+        if (rowTh) rowTh.classList.toggle('header-highlight', active);
+
+        const rowCells = matrixTable.querySelectorAll(`tbody td[data-row-idx="${rowIdx}"]`);
+        const colCells = matrixTable.querySelectorAll(`tbody td[data-col-idx="${colIdx}"]`);
+        rowCells.forEach(c => c.classList.toggle('cell-crosshair', active));
+        colCells.forEach(c => c.classList.toggle('cell-crosshair', active));
+      }
+
+      /* ==================== 行内修改玩家昵称 ==================== */
+      function editPlayerName(axis) {
+        const btn = document.getElementById(axis === 'col' ? 'edit-player-col' : 'edit-player-row');
+        const current = axis === 'col' ? state.playerCol : state.playerRow;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = current;
+        input.maxLength = 10;
+        input.className = 'w-20 px-1.5 py-0.5 rounded-md bg-spire-bg border border-amber-400 text-xs text-slate-100 focus:outline-none';
+
+        const commit = () => {
+          const val = input.value.trim() || (axis === 'col' ? 'OO' : 'CY');
+          if (axis === 'col') state.playerCol = val;
+          else state.playerRow = val;
+          saveState();
+          renderMatrix();
+        };
+
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') input.blur();
+          if (e.key === 'Escape') {
+            input.value = current;
+            input.blur();
+          }
+        });
+
+        btn.replaceWith(input);
+        input.focus();
+        input.select();
+      }
+
+      /* ==================== 随机挑一组 ==================== */
+      function pickRandomCombo() {
+        const heroes = state.heroes;
+        const candidates = [];
+
+        heroes.forEach((rowHero) => {
+          heroes.forEach((colHero) => {
+            const key = comboKey(rowHero.id, colHero.id);
+            if (!state.cleared[key]) {
+              candidates.push({ key, rowHero, colHero });
+            }
+          });
+        });
+
+        if (candidates.length === 0) {
+          showToast('所有组合都已通关啦！恭喜征服尖塔 🏆', 'success');
+          return;
+        }
+
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+
+        // 清除之前的闪烁
+        matrixTable.querySelectorAll('.cell-random-pick').forEach(el => el.classList.remove('cell-random-pick'));
+
+        const td = matrixTable.querySelector(`td[data-key="${picked.key}"]`);
+        if (td) {
+          td.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+          void td.offsetWidth; // 强制重绘以重启动画
+          td.classList.add('cell-random-pick');
+          setTimeout(() => td.classList.remove('cell-random-pick'), 3200);
+        }
+
+        showToast(
+          `🎲 下一局：${state.playerCol}【${picked.colHero.icon}${picked.colHero.name}】 × ${state.playerRow}【${picked.rowHero.icon}${picked.rowHero.name}】`,
+          'info'
+        );
+      }
+
+      /* ==================== 英雄添加 / 编辑 / 管理 ==================== */
+      let selectedIcon = '🃏';
+
+      function initHeroFormPickers() {
+        const colorContainer = document.getElementById('color-swatches');
+        const colorInput = document.getElementById('hero-color-input');
+        const colorHex = document.getElementById('hero-color-hex');
+
+        colorContainer.innerHTML = '';
+        PRESET_COLORS.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-7 h-7 rounded-lg border-2 border-transparent hover:scale-110 transition';
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => {
+            colorInput.value = hex;
+            colorHex.textContent = hex;
+          });
+          colorContainer.appendChild(btn);
+        });
+
+        colorInput.addEventListener('input', () => {
+          colorHex.textContent = colorInput.value;
+        });
+
+        const iconContainer = document.getElementById('icon-picker');
+        const customIconInput = document.getElementById('hero-icon-custom');
+        iconContainer.innerHTML = '';
+        PRESET_ICONS.forEach(ic => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.icon = ic;
+          btn.className = 'h-9 rounded-lg bg-spire-bg border border-spire-border hover:border-amber-400/60 flex items-center justify-center text-base transition';
+          btn.textContent = ic;
+          btn.addEventListener('click', () => {
+            selectedIcon = ic;
+            customIconInput.value = ic;
+            updateIconPickerActive();
+          });
+          iconContainer.appendChild(btn);
+        });
+
+        customIconInput.addEventListener('input', () => {
+          if (customIconInput.value.trim()) {
+            selectedIcon = customIconInput.value.trim();
+            updateIconPickerActive();
+          }
+        });
+      }
+
+      function updateIconPickerActive() {
+        document.querySelectorAll('#icon-picker button').forEach(btn => {
+          const active = btn.dataset.icon === selectedIcon;
+          btn.classList.toggle('border-amber-400', active);
+          btn.classList.toggle('bg-amber-500/15', active);
+        });
+      }
+
+      function openHeroModal(editHero = null) {
+        const titleEl = document.getElementById('modal-hero-title');
+        const idInput = document.getElementById('hero-edit-id');
+        const nameInput = document.getElementById('hero-name-input');
+        const colorInput = document.getElementById('hero-color-input');
+        const colorHex = document.getElementById('hero-color-hex');
+        const customIconInput = document.getElementById('hero-icon-custom');
+
+        if (editHero) {
+          titleEl.textContent = `编辑英雄：${editHero.name}`;
+          idInput.value = editHero.id;
+          nameInput.value = editHero.name;
+          colorInput.value = editHero.color;
+          colorHex.textContent = editHero.color;
+          selectedIcon = editHero.icon;
+          customIconInput.value = editHero.icon;
+        } else {
+          titleEl.textContent = '添加新英雄';
+          idInput.value = '';
+          nameInput.value = '';
+          colorInput.value = '#ec4899';
+          colorHex.textContent = '#ec4899';
+          selectedIcon = '🃏';
+          customIconInput.value = '🃏';
+        }
+        updateIconPickerActive();
+        openModal('modal-hero');
+        setTimeout(() => nameInput.focus(), 50);
+      }
+
+      function renderManageHeroList() {
+        const list = document.getElementById('manage-hero-list');
+        list.innerHTML = '';
+
+        state.heroes.forEach((hero) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-spire-bg/80 border border-spire-border/80';
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg border shrink-0"
+                style="background-color: ${hero.color}20; border-color: ${hero.color}55;">
+                ${escapeHtml(hero.icon)}
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold truncate" style="color: ${hero.color}">${escapeHtml(hero.name)}</div>
+                <div class="text-[11px] font-mono text-slate-500">${escapeHtml(hero.color)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-edit-hero="${hero.id}"
+                class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 transition">编辑</button>
+              <button type="button" data-del-hero="${hero.id}"
+                class="px-2.5 py-1.5 rounded-lg text-xs bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/20 transition">删除</button>
+            </div>
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll('[data-edit-hero]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const hero = state.heroes.find(h => h.id === btn.dataset.editHero);
+            if (hero) {
+              closeModal('modal-manage');
+              openHeroModal(hero);
+            }
+          });
+        });
+
+        list.querySelectorAll('[data-del-hero]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (state.heroes.length <= 1) {
+              showToast('至少需要保留 1 位英雄', 'error');
+              return;
+            }
+            const hero = state.heroes.find(h => h.id === btn.dataset.delHero);
+            if (!hero) return;
+
+            openConfirm(
+              `删除英雄「${hero.name}」？`,
+              '删除后该英雄将从横轴与纵轴移除，其他英雄的通关记录与备注会完整保留。',
+              () => {
+                state.heroes = state.heroes.filter(h => h.id !== hero.id);
+                saveState();
+                renderMatrix();
+                renderManageHeroList();
+                showToast(`已移除英雄「${hero.name}」`, 'info');
+              }
+            );
+          });
+        });
+      }
+
+      /* ==================== 备注弹窗 ==================== */
+      function openNoteModal(key, rowHero, colHero) {
+        document.getElementById('note-key-input').value = key;
+        document.getElementById('note-combo-subtitle').textContent =
+          `${state.playerCol}：${colHero.icon}${colHero.name}  ×  ${state.playerRow}：${rowHero.icon}${rowHero.name}`;
+        document.getElementById('note-textarea').value = state.notes[key] || '';
+        openModal('modal-note');
+        setTimeout(() => document.getElementById('note-textarea').focus(), 50);
+      }
+
+      /* ==================== 导出 / 导入 / 重置 ==================== */
+      function exportSave() {
+        try {
+          const payload = {
+            app: 'sts2_coop_matrix',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data: state,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const dateStr = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `sts2-coop-save-${dateStr}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('存档已导出为 JSON 文件', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('导出失败，请重试', 'error');
+        }
+      }
+
+      function importSave(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const data = parsed.data || parsed;
+            if (!data || !Array.isArray(data.heroes) || data.heroes.length === 0) {
+              throw new Error('无效的存档结构');
+            }
+            state = {
+              playerCol: typeof data.playerCol === 'string' && data.playerCol.trim() ? data.playerCol : 'OO',
+              playerRow: typeof data.playerRow === 'string' && data.playerRow.trim() ? data.playerRow : 'CY',
+              heroes: data.heroes,
+              cleared: data.cleared && typeof data.cleared === 'object' ? data.cleared : {},
+              notes: data.notes && typeof data.notes === 'object' ? data.notes : {},
+            };
+            saveState();
+            renderMatrix();
+            showToast('存档导入成功！进度已同步', 'success');
+          } catch (err) {
+            console.error(err);
+            showToast('导入失败：JSON 文件格式不正确', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ==================== 通用弹窗控制 ==================== */
+      function openModal(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        openModal('modal-confirm');
+      }
+
+      /* ==================== 全通关粒子礼花动画 ==================== */
+      function launchCelebration() {
+        const canvas = document.getElementById('celebration-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.classList.remove('hidden');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const colors = ['#fbbf24', '#f59e0b', '#38bdf8', '#a855f7', '#10b981', '#ef4444'];
+        const particles = Array.from({ length: 110 }, () => ({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: canvas.height * 0.35,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -Math.random() * 12 - 3,
+          size: Math.random() * 6 + 3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+        }));
+
+        let frames = 0;
+        function tick() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let alive = false;
+          particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.24; // 重力
+            p.rotation += p.vRot;
+            if (frames > 75) p.alpha -= 0.02;
+            if (p.alpha > 0) {
+              alive = true;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, p.alpha);
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rotation);
+              ctx.fillStyle = p.color;
+              ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+              ctx.restore();
+            }
+          });
+          frames++;
+          if (alive && frames < 160) {
+            requestAnimationFrame(tick);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvas.classList.add('hidden');
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* ==================== 工具函数 ==================== */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* ==================== 事件绑定与初始化 ==================== */
+      function bindEvents() {
+        // 顶部按钮
+        document.getElementById('btn-random').addEventListener('click', pickRandomCombo);
+        document.getElementById('btn-add-hero').addEventListener('click', () => openHeroModal(null));
+        document.getElementById('btn-manage-heroes').addEventListener('click', () => {
+          renderManageHeroList();
+          openModal('modal-manage');
+        });
+        document.getElementById('btn-manage-add').addEventListener('click', () => {
+          closeModal('modal-manage');
+          openHeroModal(null);
+        });
+        document.getElementById('btn-export').addEventListener('click', exportSave);
+        document.getElementById('btn-import').addEventListener('click', () => {
+          document.getElementById('file-import').click();
+        });
+        document.getElementById('file-import').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (file) importSave(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          openConfirm(
+            '重置所有通关记录？',
+            '此操作将清空所有格子的通关对号与备注，但会保留当前的英雄列表与玩家昵称。',
+            () => {
+              state.cleared = {};
+              state.notes = {};
+              saveState();
+              renderMatrix();
+              showToast('已重置全部通关记录', 'info');
+            }
+          );
+        });
+        document.getElementById('btn-replay-celebration').addEventListener('click', launchCelebration);
+
+        // 关闭弹窗按钮与遮罩点击
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+        ['modal-hero', 'modal-manage', 'modal-note', 'modal-confirm'].forEach(id => {
+          const modal = document.getElementById(id);
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal(id);
+          });
+        });
+
+        // 英雄表单提交
+        document.getElementById('form-hero').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('hero-edit-id').value;
+          const name = document.getElementById('hero-name-input').value.trim();
+          const color = document.getElementById('hero-color-input').value;
+          const icon = document.getElementById('hero-icon-custom').value.trim() || selectedIcon || '🃏';
+
+          if (!name) return;
+
+          if (editId) {
+            const target = state.heroes.find(h => h.id === editId);
+            if (target) {
+              target.name = name;
+              target.color = color;
+              target.icon = icon;
+            }
+            showToast(`已更新英雄「${name}」`, 'success');
+          } else {
+            const newId = 'hero_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            state.heroes.push({ id: newId, name, color, icon });
+            showToast(`已添加新英雄「${name}」，矩阵扩展为 ${state.heroes.length}×${state.heroes.length}`, 'success');
+          }
+
+          saveState();
+          renderMatrix();
+          closeModal('modal-hero');
+        });
+
+        // 备注表单提交与清空
+        document.getElementById('form-note').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const key = document.getElementById('note-key-input').value;
+          const text = document.getElementById('note-textarea').value.trim();
+          if (text) {
+            state.notes[key] = text;
+            showToast('备注已保存', 'success');
+          } else {
+            delete state.notes[key];
+            showToast('备注已清除', 'info');
+          }
+          saveState();
+          renderMatrix();
+          closeModal('modal-note');
+        });
+
+        document.getElementById('btn-clear-note').addEventListener('click', () => {
+          document.getElementById('note-textarea').value = '';
+        });
+
+        // 确认弹窗按钮
+        document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+          confirmCallback = null;
+          closeModal('modal-confirm');
+        });
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (typeof confirmCallback === 'function') confirmCallback();
+          confirmCallback = null;
+          closeModal('modal-confirm');
+        });
+      }
+
+      // 启动应用
+      window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        initHeroFormPickers();
+        bindEvents();
+        renderMatrix();
+      });
+    })();
+  </script>
+</body>
+</html>
