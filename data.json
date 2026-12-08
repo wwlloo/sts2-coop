@@ -1,9 +1,9 @@
 {
   "app": "sts2_coop_matrix",
   "version": 1,
-  "updatedAt": "2026-12-08T01:31:36.875Z",
+  "updatedAt": "2026-12-08T03:32:16.811Z",
   "data": {
-    "playerCol": "OO",
+    "playerCol": "IO",
     "playerRow": "CY",
     "heroes": [
       {
