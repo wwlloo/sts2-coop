@@ -1,0 +1,46 @@
+{
+  "app": "sts2_coop_matrix",
+  "version": 1,
+  "updatedAt": "2026-12-08T01:27:17.724Z",
+  "data": {
+    "playerCol": "OO",
+    "playerRow": "CY",
+    "heroes": [
+      {
+        "id": "ironclad",
+        "name": "铁甲战士",
+        "color": "#ef4444",
+        "icon": "⚔️"
+      },
+      {
+        "id": "silent",
+        "name": "静默猎手",
+        "color": "#10b981",
+        "icon": "🗡️"
+      },
+      {
+        "id": "defect",
+        "name": "故障机器人",
+        "color": "#38bdf8",
+        "icon": "⚡"
+      },
+      {
+        "id": "necrobinder",
+        "name": "亡灵契约师",
+        "color": "#a855f7",
+        "icon": "💀"
+      },
+      {
+        "id": "regent",
+        "name": "摄政王",
+        "color": "#eab308",
+        "icon": "👑"
+      }
+    ],
+    "cleared": {
+      "regent__necrobinder": true,
+      "silent__ironclad": true
+    },
+    "notes": {}
+  }
+}
