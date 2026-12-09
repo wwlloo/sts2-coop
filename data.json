@@ -1,7 +1,7 @@
 {
   "app": "sts2_coop_matrix",
   "version": 2,
-  "updatedAt": "2026-12-08T06:25:00.000Z",
+  "updatedAt": "2026-12-09T23:13:51.528Z",
   "data": {
     "playerCol": "OO",
     "playerRow": "CY",
@@ -39,7 +39,8 @@
     ],
     "cleared": {
       "regent__necrobinder": true,
-      "silent__ironclad": true
+      "silent__ironclad": true,
+      "ironclad__regent": true
     },
     "notes": {},
     "reports": {
@@ -64,6 +65,17 @@
         "rowNote": "",
         "videos": [],
         "updatedAt": "2026-12-08T06:25:00.000Z"
+      },
+      "ironclad__regent": {
+        "clearedAt": "2026-12-09",
+        "ascension": 10,
+        "extraMode": "",
+        "season": "winter",
+        "summary": "",
+        "colNote": "也是探索到一套均衡的卡组，不需要彻底的以星尘为核心，也不需要玩变化卡一定要拿到”每变化一张卡提升一点攻击力“的能力牌。\n虚无形态提升上限，配合”每回合往手牌里面塞一张无色卡“效果非常好。\n好的无色卡就用虚无形态开出来，也不用担心费用；没有用的无色卡就弃掉。\n核心就是”保留当前的手牌“下个回合提供一点能量和蓝色能量，再加上二阶段选择的烘培手套，只要能稳住数值是完全够的。",
+        "rowNote": "乌龟阵",
+        "videos": [],
+        "updatedAt": "2026-12-09T14:16:38.265Z"
       }
     }
   }
