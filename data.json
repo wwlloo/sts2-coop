@@ -1,9 +1,9 @@
 {
   "app": "sts2_coop_matrix",
   "version": 2,
-  "updatedAt": "2026-12-11T13:46:59.608Z",
+  "updatedAt": "2026-12-11T13:48:51.340Z",
   "data": {
-    "playerCol": "IO",
+    "playerCol": "OO",
     "playerRow": "CY",
     "heroes": [
       {
@@ -87,7 +87,7 @@
         "colNote": "",
         "rowNote": "",
         "videos": [],
-        "updatedAt": "2026-12-11T13:44:41.971Z"
+        "updatedAt": "2026-12-11T13:48:13.119Z"
       }
     }
   }
