@@ -1,9 +1,9 @@
 {
   "app": "sts2_coop_matrix",
   "version": 2,
-  "updatedAt": "2026-12-09T23:13:51.528Z",
+  "updatedAt": "2026-12-11T13:46:59.608Z",
   "data": {
-    "playerCol": "OO",
+    "playerCol": "IO",
     "playerRow": "CY",
     "heroes": [
       {
@@ -40,7 +40,8 @@
     "cleared": {
       "regent__necrobinder": true,
       "silent__ironclad": true,
-      "ironclad__regent": true
+      "ironclad__regent": true,
+      "regent__ironclad": true
     },
     "notes": {},
     "reports": {
@@ -76,6 +77,17 @@
         "rowNote": "乌龟阵",
         "videos": [],
         "updatedAt": "2026-12-09T14:16:38.265Z"
+      },
+      "regent__ironclad": {
+        "clearedAt": "2026-12-11",
+        "ascension": 10,
+        "extraMode": "",
+        "season": "winter",
+        "summary": "",
+        "colNote": "",
+        "rowNote": "",
+        "videos": [],
+        "updatedAt": "2026-12-11T13:44:41.971Z"
       }
     }
   }
