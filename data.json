@@ -1,7 +1,7 @@
 {
   "app": "sts2_coop_matrix",
   "version": 2,
-  "updatedAt": "2026-12-11T13:48:51.340Z",
+  "updatedAt": "2026-12-12T12:15:54.774Z",
   "data": {
     "playerCol": "OO",
     "playerRow": "CY",
@@ -41,7 +41,8 @@
       "regent__necrobinder": true,
       "silent__ironclad": true,
       "ironclad__regent": true,
-      "regent__ironclad": true
+      "regent__ironclad": true,
+      "defect__silent": true
     },
     "notes": {},
     "reports": {
@@ -84,10 +85,21 @@
         "extraMode": "",
         "season": "winter",
         "summary": "",
-        "colNote": "",
+        "colNote": "消耗流派上限还是低，抓完恶魔形态上限才够",
         "rowNote": "",
         "videos": [],
-        "updatedAt": "2026-12-11T13:48:13.119Z"
+        "updatedAt": "2026-12-11T13:52:57.908Z"
+      },
+      "defect__silent": {
+        "clearedAt": "2026-12-12",
+        "ascension": 10,
+        "extraMode": "",
+        "season": "winter",
+        "summary": "",
+        "colNote": "（所有打击变成0费，变成永恒，伤害提升三点）+苦无+（固有，每打出一张牌能获得1点格挡）+（升级后拿6点护甲和两个小刀）。到后期直接30+敏捷，随便防御都能赢",
+        "rowNote": "乌龟阵",
+        "videos": [],
+        "updatedAt": "2026-12-12T12:15:48.062Z"
       }
     }
   }
