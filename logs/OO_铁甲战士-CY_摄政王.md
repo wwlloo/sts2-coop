@@ -22,11 +22,11 @@
 
 ## 💬 CY 的通关心得（👑 摄政王）
 
-*暂未填写心得，可在在线打卡页随时补充。*
+乌龟阵
 
 ## 🎬 通关视频录像
 
 *暂未添加视频链接。*
 
 ---
-*战报更新：2026-12-11 · 由 [sts2-coop](https://wwlloo.github.io/sts2-coop/) 自动生成*
+*战报更新：2026-12-12 · 由 [sts2-coop](https://wwlloo.github.io/sts2-coop/) 自动生成*
